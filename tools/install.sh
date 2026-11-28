@@ -13,12 +13,12 @@ find_port() {
 	ls /dev/cu.usbmodemPD* 2>/dev/null | head -n 1 || true
 }
 
-wait_for() {   # wait_for <description> <test command...>
+wait_for() {   # wait_for <description> <test command...>   (up to 90 s)
 	what="$1"; shift
 	i=0
 	until "$@"; do
 		i=$((i + 1))
-		if [ "$i" -gt 60 ]; then
+		if [ "$i" -gt 180 ]; then
 			echo "error: timed out waiting for $what" >&2
 			exit 1
 		fi
@@ -35,8 +35,17 @@ if [ -z "$PORT" ]; then
 fi
 
 echo "Playdate on $PORT: switching to data disk mode..."
+# macOS sometimes sees the disk but is slow to mount it (seen taking over
+# 30 s), so ask it to mount the PLAYDATE partition while waiting.
+volume_ready() {
+	[ -d "$VOLUME/Games" ] && return 0
+	part="$(diskutil list external 2>/dev/null | awk '/PLAYDATE/ {print $NF; exit}')"
+	[ -n "$part" ] && diskutil mount "$part" >/dev/null 2>&1
+	[ -d "$VOLUME/Games" ]
+}
+
 "$PDUTIL" "$PORT" datadisk
-wait_for "the PLAYDATE disk to mount" test -d "$VOLUME/Games"
+wait_for "the PLAYDATE disk to mount" volume_ready
 
 echo "Copying $NAME..."
 rm -rf "$VOLUME/Games/$NAME"
