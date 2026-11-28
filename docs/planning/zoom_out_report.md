@@ -1,6 +1,6 @@
 # Stage 5: Initial Zoom Out Review
 
-* **Target:** [docs/designs/tegel.md](docs/designs/tegel.md) (full file, lines 1–817)
+* **Target:** [docs/designs/tegel.md](../designs/tegel.md) (full file, lines 1–817)
 * **Reviewer:** egm-zoom-out (fresh context), applying the Zoom Out standard
 * **Context read:**
   * the design doc

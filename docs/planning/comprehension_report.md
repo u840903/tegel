@@ -1,6 +1,6 @@
 # Stage 6: Comprehension Test
 
-* **Target:** [docs/designs/tegel.md](docs/designs/tegel.md). FeatureRange is lines 1–449, DetailedRange is 450–844.
+* **Target:** [docs/designs/tegel.md](../designs/tegel.md). FeatureRange is lines 1–449, DetailedRange is 450–844.
 * **Reviewer:** egm-comprehension (fresh context), applying the re-implementation standard.
 * **Context read:**
   * the design doc

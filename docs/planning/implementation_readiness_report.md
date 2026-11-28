@@ -1,6 +1,6 @@
 # Stage 9: Implementation Readiness Test
 
-* **Target:** [docs/designs/tegel.md](docs/designs/tegel.md), DetailedRange lines 450–844.
+* **Target:** [docs/designs/tegel.md](../designs/tegel.md), DetailedRange lines 450–844.
 * **Reviewers:** each ran in parallel with a fresh context:
   * egm-implementation-readiness (readiness standard)
   * egm-codebase-details (readiness standard, checked against SDK 3.1.2)

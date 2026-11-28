@@ -7,9 +7,9 @@ A crank-controlled brick-breaker for Playdate, written in C. The author plays bu
 ## Key documents
 
 - **Design (source of truth):** [docs/designs/tegel.md](docs/designs/tegel.md)
-- **Decisions and background:** [concepts_brief.md](concepts_brief.md)
-- **Review reports:** the `*_report.md` files in the project root.
-- `design_draft.md` is an old working copy. Don't use it.
+- **Decisions and background:** [docs/planning/concepts_brief.md](docs/planning/concepts_brief.md)
+- **Review reports:** the `*_report.md` files in `docs/planning/`.
+- `docs/planning/design_draft.md` is an old working copy. Don't use it.
 
 ## Current milestone
 

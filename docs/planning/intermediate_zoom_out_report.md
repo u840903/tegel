@@ -1,6 +1,6 @@
 # Stage 8: Intermediate Zoom Out Review
 
-* **Target:** [docs/designs/tegel.md](docs/designs/tegel.md), full file (844 lines). Unchanged since the Stage 5 re-audit.
+* **Target:** [docs/designs/tegel.md](../designs/tegel.md), full file (844 lines). Unchanged since the Stage 5 re-audit.
 * **Reviewer:** egm-zoom-out (fresh context), applying the Zoom Out standard.
 * **Input:** the proposals in [zoom_out_report.md](zoom_out_report.md) (open N1–N10), [comprehension_report.md](comprehension_report.md) and [critic_report.md](critic_report.md).
 * **Date:** 2026-11-28

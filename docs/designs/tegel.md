@@ -1,9 +1,9 @@
 # Tegel: a crank-controlled brick-breaker for Playdate (version 1)
 
 *   **Author:** Jan Griffioen-Jarfalk
-*   **Status:** Reviewed (EGM Stages 5–9, 2026-11-28). Findings applied in one pass afterwards. See [implementation_readiness_report.md](../../implementation_readiness_report.md) and [intermediate_zoom_out_report.md](../../intermediate_zoom_out_report.md) for what was applied and what was rejected.
+*   **Status:** Reviewed (EGM Stages 5–9, 2026-11-28). Findings applied in one pass afterwards. See [implementation_readiness_report.md](../planning/implementation_readiness_report.md) and [intermediate_zoom_out_report.md](../planning/intermediate_zoom_out_report.md) for what was applied and what was rejected.
 *   **Date:** 2026-11-28
-*   **Source:** [concepts_brief.md](../../concepts_brief.md)
+*   **Source:** [concepts_brief.md](../planning/concepts_brief.md)
 
 --------------------------------------------------------------------------------
 

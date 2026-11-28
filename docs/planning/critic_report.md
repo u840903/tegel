@@ -1,6 +1,6 @@
 # Stage 7: Critic Review
 
-* **Target:** [docs/designs/tegel.md](docs/designs/tegel.md), FeatureRange lines 1–449.
+* **Target:** [docs/designs/tegel.md](../designs/tegel.md), FeatureRange lines 1–449.
 * **Reviewers:** run in parallel, each with a fresh context:
   * egm-design (feature-spec standard)
   * egm-structural (feature-spec standard)
