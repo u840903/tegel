@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "core/physics.h"
+#include "platform/fx.h"
 #include "platform/pd.h"
 #include "platform/text.h"
 
@@ -18,20 +19,27 @@ static LCDFont* font;
 
 static LCDSprite* paddle_sprite;
 static LCDSprite* ball_sprites[MAX_BALLS];
-static LCDSprite* brick_sprites[BRICK_ROWS][BRICK_COLS];
+// All bricks live in one screen-sized bitmap shown by one opaque sprite.
+// A cell is redrawn only when it changes. (Design §14 fallback: 128 brick
+// sprites made every moving sprite's dirty area check all of them.)
+static LCDSprite* brick_layer_sprite;
+static LCDBitmap* brick_layer;
 static LCDSprite* scorebar_sprite;
 static LCDSprite* screen_sprite;
 
 static LCDBitmap* brick_bitmap;
 static LCDBitmap* capsule_brick_bitmap;
+static LCDBitmap* flash_brick_bitmap;
+static LCDBitmap* paddle_bitmap;
+static LCDBitmap* squashed_paddle_bitmap;
 
 // Last values sent to each sprite, so sprites are only touched when something changed.
 static float last_paddle_x = -1.0f;
+static bool last_paddle_squashed = false;
 static float last_ball_x[MAX_BALLS];
 static float last_ball_y[MAX_BALLS];
 static bool last_ball_visible[MAX_BALLS];
-static bool last_brick_visible[BRICK_ROWS][BRICK_COLS];
-static bool last_brick_capsule[BRICK_ROWS][BRICK_COLS];
+static LCDBitmap* last_brick_image[BRICK_ROWS][BRICK_COLS];   // NULL = empty cell
 
 // What the score bar and the state screen currently show.
 static int shown_score = -1;
@@ -88,6 +96,18 @@ static LCDBitmap* make_brick_bitmap(bool capsule)
 	} else {
 		pd->graphics->fillRect(0, 0, w - 1, h - 1, kColorBlack);
 	}
+	pd->graphics->popContext();
+	return bitmap;
+}
+
+// A broken brick's flash: the brick inverted (white) inside a black frame.
+static LCDBitmap* make_flash_bitmap(void)
+{
+	int w = (int)BRICK_W;
+	int h = (int)BRICK_H;
+	LCDBitmap* bitmap = pd->graphics->newBitmap(w, h, kColorClear);
+	pd->graphics->pushContext(bitmap);
+	pd->graphics->drawRect(0, 0, w - 1, h - 1, kColorBlack);
 	pd->graphics->popContext();
 	return bitmap;
 }
@@ -209,7 +229,9 @@ void render_init(LCDFont* game_font)
 	// Dirty areas in the sprite system are cleared to white.
 	pd->graphics->setBackgroundColor(kColorWhite);
 
-	paddle_sprite = make_sprite(make_rect_bitmap((int)PADDLE_W, (int)PADDLE_H), Z_PADDLE);
+	paddle_bitmap = make_rect_bitmap((int)PADDLE_W, (int)PADDLE_H);
+	squashed_paddle_bitmap = make_rect_bitmap(FX_SQUASH_W, FX_SQUASH_H);
+	paddle_sprite = make_sprite(paddle_bitmap, Z_PADDLE);
 
 	LCDBitmap* ball_bitmap = make_ball_bitmap();
 	for (int i = 0; i < MAX_BALLS; i++) {
@@ -222,16 +244,14 @@ void render_init(LCDFont* game_font)
 
 	brick_bitmap = make_brick_bitmap(false);
 	capsule_brick_bitmap = make_brick_bitmap(true);
-	for (int row = 0; row < BRICK_ROWS; row++) {
-		for (int col = 0; col < BRICK_COLS; col++) {
-			LCDSprite* s = make_sprite(brick_bitmap, Z_BRICK);
-			pd->sprite->moveTo(s, brick_center_x(col), brick_center_y(row));
-			pd->sprite->setVisible(s, 0);
-			brick_sprites[row][col] = s;
-			last_brick_visible[row][col] = false;
-			last_brick_capsule[row][col] = false;
-		}
-	}
+	flash_brick_bitmap = make_flash_bitmap();
+	brick_layer = pd->graphics->newBitmap((int)SCREEN_W, (int)SCREEN_H, kColorWhite);
+	brick_layer_sprite = make_sprite(brick_layer, Z_BRICK);
+	pd->sprite->moveTo(brick_layer_sprite, SCREEN_W / 2.0f, SCREEN_H / 2.0f);
+	pd->sprite->setOpaque(brick_layer_sprite, 1);
+	for (int row = 0; row < BRICK_ROWS; row++)
+		for (int col = 0; col < BRICK_COLS; col++)
+			last_brick_image[row][col] = NULL;
 
 	scorebar_sprite = make_draw_sprite(SCREEN_W, SCOREBAR_H, draw_scorebar, Z_SCOREBAR);
 	screen_sprite = make_draw_sprite(SCREEN_W, SCREEN_H, draw_screen, Z_SCREEN);
@@ -239,29 +259,56 @@ void render_init(LCDFont* game_font)
 
 static void sync_bricks(const Game* game)
 {
+	bool drawing = false;
 	for (int row = 0; row < BRICK_ROWS; row++) {
 		for (int col = 0; col < BRICK_COLS; col++) {
 			const Brick* brick = &game->bricks[row][col];
-			if (brick->alive && brick->drops_capsule != last_brick_capsule[row][col]) {
-				pd->sprite->setImage(brick_sprites[row][col],
-				                     brick->drops_capsule ? capsule_brick_bitmap : brick_bitmap,
-				                     kBitmapUnflipped);
-				last_brick_capsule[row][col] = brick->drops_capsule;
+			LCDBitmap* image = NULL;
+			if (fx_brick_flashing(row, col))
+				image = flash_brick_bitmap;
+			else if (brick->alive)
+				image = brick->drops_capsule ? capsule_brick_bitmap : brick_bitmap;
+			if (image == last_brick_image[row][col])
+				continue;
+
+			if (!drawing) {
+				pd->graphics->pushContext(brick_layer);
+				drawing = true;
 			}
-			if (brick->alive != last_brick_visible[row][col]) {
-				pd->sprite->setVisible(brick_sprites[row][col], brick->alive ? 1 : 0);
-				last_brick_visible[row][col] = brick->alive;
-			}
+			int x = (int)BRICK_SIDE + col * (int)BRICK_W;
+			int y = (int)BRICK_TOP + row * (int)BRICK_H;
+			pd->graphics->fillRect(x, y, (int)BRICK_W, (int)BRICK_H, kColorWhite);
+			if (image != NULL)
+				pd->graphics->drawBitmap(image, x, y, kBitmapUnflipped);
+			LCDRect dirty = { x, x + (int)BRICK_W, y, y + (int)BRICK_H };
+			pd->sprite->addDirtyRect(dirty);
+			last_brick_image[row][col] = image;
 		}
+	}
+	if (drawing)
+		pd->graphics->popContext();
+}
+
+static void sync_paddle(const Game* game)
+{
+	bool squashed = fx_paddle_squashed();
+	if (squashed != last_paddle_squashed) {
+		pd->sprite->setImage(paddle_sprite, squashed ? squashed_paddle_bitmap : paddle_bitmap,
+		                     kBitmapUnflipped);
+		last_paddle_squashed = squashed;
+		last_paddle_x = -1.0f;   // force a move so the new size is placed
+	}
+	if (game->paddle.x != last_paddle_x) {
+		// The squashed paddle keeps its bottom edge in place.
+		float y = squashed ? PADDLE_Y + PADDLE_H / 2.0f - FX_SQUASH_H / 2.0f : PADDLE_Y;
+		pd->sprite->moveTo(paddle_sprite, game->paddle.x, y);
+		last_paddle_x = game->paddle.x;
 	}
 }
 
 void render_sync(const Game* game)
 {
-	if (game->paddle.x != last_paddle_x) {
-		pd->sprite->moveTo(paddle_sprite, game->paddle.x, PADDLE_Y);
-		last_paddle_x = game->paddle.x;
-	}
+	sync_paddle(game);
 
 	for (int i = 0; i < MAX_BALLS; i++) {
 		bool visible = i < game->ball_count;

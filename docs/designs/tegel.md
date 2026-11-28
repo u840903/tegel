@@ -311,13 +311,15 @@ Serve or Play ─crank docked─► Paused ─crank undocked─► back to the s
 
 | Element | Effect |
 |---|---|
-| Brick | Flashes inverted for 2 frames (`kDrawModeInverted`) when broken. 6–8 particles, alive at most 15 frames. Screen shake of 2 px for 4 frames with `display->setOffset` |
+| Brick | Flashes inverted for 2 frames (`kDrawModeInverted`) when broken (placeholder art: a white brick in a black frame, since an inverted solid brick just looks gone). 6–8 particles, alive at most 15 frames. Screen shake of 2 px for 4 frames with `display->setOffset` |
 | Paddle | Squash for 3 frames on `PaddleHit` |
 | Ball | A 3-position trail |
 | Life lost | Screen inverted for 2 frames with `setInverted` |
 | Capsule | Art only |
 | Score bar | Art only |
 | Title, GameOver, Win, Paused crank prompt | Art only |
+
+**As built (M4):** the 128 brick sprites and 64 particle sprites dropped every frame on the device in the stress scene. The §14 fallback is in use: all bricks are one cached screen-sized bitmap on one opaque sprite, and a cell is redrawn only when it changes. Particles are drawn directly after the sprites, and their area is marked dirty with `addDirtyRect`. With that, stress with all effects runs at 0 dropped frames, longest 20.8 ms.
 
 ### 11. High score saving
 

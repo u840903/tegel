@@ -58,6 +58,20 @@
 #define LIFE_LOST_FRAMES    50
 #define LEVEL_CLEAR_FRAMES  50
 
+// Effects (frames and px). See the design's polish checklist (§10).
+#define FX_FLASH_FRAMES       2     // broken brick shown as a flash
+#define FX_PARTICLES_MIN      6     // particles per broken brick
+#define FX_PARTICLES_MAX      8
+#define FX_PARTICLE_LIFE      15    // frames, at most
+#define FX_PARTICLE_GRAVITY   0.15f
+#define FX_SHAKE_PX           2
+#define FX_SHAKE_FRAMES       4
+#define FX_SQUASH_FRAMES      3     // paddle squash after a hit
+#define FX_SQUASH_W           54
+#define FX_SQUASH_H           4
+#define FX_TRAIL_LEN          3     // trail positions per ball
+#define FX_INVERT_FRAMES      2     // whole screen inverted on a lost life
+
 // Pool sizes
 #define MAX_BALLS           3
 #define MAX_PARTICLES       64

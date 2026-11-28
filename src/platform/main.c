@@ -3,6 +3,7 @@
 
 #include "core/game.h"
 #include "platform/debug.h"
+#include "platform/fx.h"
 #include "platform/input.h"
 #include "platform/menu.h"
 #include "platform/pd.h"
@@ -40,6 +41,7 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 
 		input_init();
 		render_init(font);
+		fx_init();
 		debug_init(font);
 		menu_init(&menu_settings);
 		game_init(&game, 0, &menu_settings, save_read());
@@ -95,7 +97,9 @@ static int update(void* userdata)
 	debug_after_step(&game, &events);
 	save_on_game_end(&game, &events);
 
+	fx_frame(&game, &events);
 	render_sync(&game);
+	fx_draw_particles();
 	pd->system->drawFPS(380, 0);
 	debug_frame_end(&game, &input);
 
