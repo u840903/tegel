@@ -1,0 +1,78 @@
+# Tegel build. Based on the SDK's Hello World example Makefile.
+# See docs/designs/tegel.md, Technical Plan §13.
+
+HEAP_SIZE      = 8388208
+STACK_SIZE     = 61800
+
+PRODUCT = Tegel.pdx
+
+# Locate the SDK
+SDK = ${PLAYDATE_SDK_PATH}
+ifeq ($(SDK),)
+	SDK = $(shell egrep '^\s*SDKRoot' ~/.Playdate/config | head -n 1 | cut -c9-)
+endif
+
+ifeq ($(SDK),)
+$(error SDK path not found; set ENV value PLAYDATE_SDK_PATH)
+endif
+
+# Use the native Apple Silicon Arm GNU Toolchain from Homebrew when present.
+# The old SDK-installed gcc 9 in /usr/local/bin is Intel-only and won't run here.
+ifneq ($(wildcard /opt/homebrew/bin/arm-none-eabi-gcc),)
+override GCC = /opt/homebrew/bin/
+override OJBCPY = /opt/homebrew/bin/
+endif
+
+# Sources are paths from the project root: common.mk passes SRC straight to
+# clang for the Simulator build, so VPATH would not help.
+SRC = $(wildcard src/*/*.c)
+UINCDIR = src
+
+# One warning set for every build (device, Simulator, Mac tests, replay).
+WARN = -Wall -Wextra -Werror -Wdouble-promotion -Wstrict-prototypes -ffp-contract=off
+
+UDEFS = $(WARN)
+
+ifeq ($(DEBUG),1)
+UDEFS += -DTEGEL_DEBUG=1
+# Separate object folder so debug and release builds never share objects.
+override OBJDIR = build-debug
+endif
+
+# Defined before the include so `all` stays the default goal and the tests run first.
+all: test
+
+include $(SDK)/C_API/buildsupport/common.mk
+
+# common.mk sets CLANGFLAGS with a plain `=`, so these must come after the include.
+CLANGFLAGS += $(WARN)
+ifeq ($(DEBUG),1)
+CLANGFLAGS += -DTEGEL_DEBUG=1
+endif
+
+# common.mk rebuilds the Simulator library only when a .c file changes.
+# Also rebuild it when a header or this Makefile changes.
+$(OBJDIR)/pdex.${DYLIB_EXT}: $(wildcard src/*.h src/*/*.h) Makefile
+
+# Run the Mac tests before compiling anything for the Simulator or device.
+$(OBJS) $(OBJDIR)/pdex.${DYLIB_EXT}: | test
+
+# ---- Mac tests and replay -------------------------------------------------
+
+HOST_CC   = clang
+HOST_FLAGS = -std=c11 $(WARN) -fsanitize=address,undefined -g -Isrc
+TEST_SRC  = $(wildcard src/core/*.c src/levels/*.c tests/*.c)
+CORE_SRC  = $(wildcard src/core/*.c src/levels/*.c)
+
+.PHONY: test replay
+
+test:
+	@if [ -d src/core ] && grep -rnE '\b(malloc|calloc|realloc|free|sinf|cosf|atan2f)[[:space:]]*\(' src/core; then \
+		echo "error: allocation or trig call in src/core (see CONVENTIONS.md rules 2 and 12)"; exit 1; \
+	fi
+	$(HOST_CC) $(HOST_FLAGS) $(TEST_SRC) -o tests/run_tests
+	./tests/run_tests
+
+replay:
+	$(HOST_CC) $(HOST_FLAGS) $(CORE_SRC) tools/replay.c -o tools/replay
+	./tools/replay $(REC) $(FRAME)

@@ -1,0 +1,6 @@
+name=Tegel
+author=Jan Griffioen-Jarfalk
+description=A crank-controlled brick-breaker
+bundleID=com.u840903.tegel
+version=0.1
+buildNumber=1

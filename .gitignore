@@ -1,0 +1,16 @@
+# Build products
+build/
+build-debug/
+*.pdx
+Source/pdex.elf
+Source/pdex.dylib
+Source/pdex.so
+Source/pdex.dll
+tests/run_tests
+tools/replay
+*.dSYM
+
+# macOS
+.DS_Store
+
+# recordings/ is kept on purpose: recordings reproduce bugs.
