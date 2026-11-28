@@ -294,6 +294,172 @@ static void test_top_speed_never_passes_through(void)
 	CHECK(games >= 1);
 }
 
+// ---- multiball ---------------------------------------------------------------
+
+static float ball_speed(const Ball* b)
+{
+	return b->vx * b->vx + b->vy * b->vy;
+}
+
+static void test_split_gives_three_balls(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	g.balls[0].x = 200.0f;
+	g.balls[0].y = 150.0f;
+	g.balls[0].vx = 0.0f;
+	g.balls[0].vy = -g.speed;
+
+	CHECK(game_spawn_multiball(&g));
+	CHECK(g.ball_count == 3);
+	float s2 = g.speed * g.speed;
+	for (int i = 0; i < 3; i++) {
+		CHECK(g.balls[i].x == 200.0f && g.balls[i].y == 150.0f);
+		float d = ball_speed(&g.balls[i]) - s2;
+		CHECK(d < 0.001f && d > -0.001f);
+	}
+	// The copies are turned 20 degrees each way.
+	CHECK(g.balls[1].vx > 0.8f && g.balls[2].vx < -0.8f);
+	CHECK(g.balls[1].vy < 0.0f && g.balls[2].vy < 0.0f);
+	CHECK(!game_spawn_multiball(&g));   // already at the cap
+}
+
+static void test_split_keeps_vertical_minimum(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	// Nearly flat: a 20 degree turn would go flatter than the minimum.
+	g.balls[0].vy = -MIN_VY_RATIO * g.speed;
+	g.balls[0].vx = 0.0f;
+	{
+		float vy = g.balls[0].vy;
+		float vx2 = g.speed * g.speed - vy * vy;
+		float vx = 1.0f;
+		for (int i = 0; i < 20; i++) vx = 0.5f * (vx + vx2 / vx);   // square root
+		g.balls[0].vx = vx;
+	}
+	CHECK(game_spawn_multiball(&g));
+	for (int i = 0; i < g.ball_count; i++) {
+		float vy = g.balls[i].vy < 0.0f ? -g.balls[i].vy : g.balls[i].vy;
+		CHECK(vy >= MIN_VY_RATIO * g.speed - 0.0001f);
+	}
+}
+
+static void test_highest_ball_splits(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	g.ball_count = 2;
+	g.balls[0] = (Ball){ 100.0f, 150.0f, 0.0f, -g.speed };
+	g.balls[1] = (Ball){ 300.0f, 90.0f, 0.0f, g.speed };
+	CHECK(game_spawn_multiball(&g));
+	CHECK(g.ball_count == 3);
+	CHECK(g.balls[2].x == 300.0f && g.balls[2].y == 90.0f);
+
+	// Tie: the lowest index splits.
+	g.ball_count = 2;
+	g.balls[0] = (Ball){ 100.0f, 90.0f, 0.0f, -g.speed };
+	g.balls[1] = (Ball){ 300.0f, 90.0f, 0.0f, -g.speed };
+	CHECK(game_spawn_multiball(&g));
+	CHECK(g.balls[2].x == 100.0f);
+}
+
+// Put the capsule just above the paddle so it is caught next frame.
+static void drop_capsule_on_paddle(Game* g)
+{
+	g->capsule.active = true;
+	g->capsule.x = g->paddle.x;
+	g->capsule.y = PADDLE_Y - PADDLE_H / 2.0f - CAPSULE_H / 2.0f;
+}
+
+static void test_capsule_catch(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	g.balls[0].y = 100.0f;
+	g.balls[0].vx = 0.0f;
+	g.balls[0].vy = -g.speed;
+	g.bricks[0][0].alive = false;   // keep the ball's path clear of nothing in particular
+
+	drop_capsule_on_paddle(&g);
+	step(&g, no_input(), &ev);
+	CHECK(!g.capsule.active);
+	CHECK(g.ball_count == 3);
+	CHECK(count_events(&ev, EVENT_CAPSULE_CAUGHT) == 1);
+
+	// At the cap: 100 points instead.
+	int score = g.score;
+	for (int i = 0; i < 3; i++) { g.balls[i].y = 150.0f; g.balls[i].vy = -1.0f; g.balls[i].vx = 0.0f; }
+	drop_capsule_on_paddle(&g);
+	step(&g, no_input(), &ev);
+	CHECK(g.ball_count == 3);
+	CHECK(g.score == score + CAPSULE_CAP_POINTS);
+}
+
+static void test_capsule_drops_from_star_brick(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	// Level 1 row 1, col 2 is a '*' brick. Aim straight up at it from below.
+	CHECK(g.bricks[1][2].drops_capsule);
+	for (int r = 2; r < BRICK_ROWS; r++) g.bricks[r][2].alive = false;
+	g.balls[0].x = brick_center_x(2);
+	g.balls[0].y = brick_center_y(4);
+	g.balls[0].vx = 0.0f;
+	g.balls[0].vy = -g.speed;
+	for (int i = 0; i < 30 && !g.capsule.active; i++)
+		step(&g, no_input(), &ev);
+	CHECK(!g.bricks[1][2].alive);
+	CHECK(g.capsule.active);
+	CHECK(g.capsule.x == brick_center_x(2));
+
+	// It falls and is lost below the screen without effect.
+	g.paddle.x = 380.0f;
+	g.capsule.x = 20.0f;
+	for (int i = 0; i < 400 && g.capsule.active; i++) {
+		g.balls[0].y = 100.0f;   // keep the ball in play
+		step(&g, no_input(), &ev);
+	}
+	CHECK(!g.capsule.active);
+	CHECK(g.ball_count == 1);
+}
+
+static void test_lives_with_multiball(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	g.balls[0].y = 150.0f;
+	CHECK(game_spawn_multiball(&g));
+	CHECK(g.ball_count == 3);
+
+	// Lose two balls: no life lost.
+	g.balls[0].y = SCREEN_H + 10.0f; g.balls[0].vy = 1.0f;
+	g.balls[1].y = SCREEN_H + 10.0f; g.balls[1].vy = 1.0f;
+	g.balls[2].y = 120.0f; g.balls[2].vy = -1.0f;
+	step(&g, no_input(), &ev);
+	CHECK(g.ball_count == 1);
+	CHECK(g.lives == START_LIVES);
+	CHECK(g.state == STATE_PLAY);
+	CHECK(count_events(&ev, EVENT_LIFE_LOST) == 0);
+
+	// The last ball costs a life and removes a falling capsule.
+	g.capsule.active = true;
+	g.capsule.x = 50.0f;
+	g.capsule.y = 100.0f;
+	g.balls[0].y = SCREEN_H + 10.0f; g.balls[0].vy = 1.0f;
+	step(&g, no_input(), &ev);
+	CHECK(g.ball_count == 0);
+	CHECK(g.lives == START_LIVES - 1);
+	CHECK(g.state == STATE_LIFE_LOST);
+	CHECK(!g.capsule.active);
+}
+
 void test_game(void)
 {
 	test_title_serve_play();
@@ -304,4 +470,10 @@ void test_game(void)
 	test_speed_rises_and_survives_life_loss();
 	test_fast_start();
 	test_top_speed_never_passes_through();
+	test_split_gives_three_balls();
+	test_split_keeps_vertical_minimum();
+	test_highest_ball_splits();
+	test_capsule_catch();
+	test_capsule_drops_from_star_brick();
+	test_lives_with_multiball();
 }

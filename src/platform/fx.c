@@ -248,6 +248,9 @@ void fx_frame(const Game* game, const EventList* events)
 			if (!reduce_flashing)
 				invert_timer = FX_INVERT_FRAMES;
 			break;
+		case EVENT_CAPSULE_CAUGHT:
+			squash_timer = FX_SQUASH_FRAMES;
+			break;
 		case EVENT_GAME_ENDED:
 			break;
 		}

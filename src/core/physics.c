@@ -73,6 +73,58 @@ void physics_enforce_min_vy(Ball* ball, float speed)
 	ball->vy = vy;
 }
 
+// cos and sin of 20 degrees, for the multiball split.
+#define COS20 0.93969262f
+#define SIN20 0.34202014f
+
+static Ball rotated(const Ball* b, float sin_a, float speed)
+{
+	Ball r = *b;
+	r.vx = b->vx * COS20 - b->vy * sin_a;
+	r.vy = b->vx * sin_a + b->vy * COS20;
+	physics_enforce_min_vy(&r, speed);
+	return r;
+}
+
+bool game_spawn_multiball(Game* game)
+{
+	if (game->ball_count == 0 || game->ball_count >= MAX_BALLS)
+		return false;
+
+	// The highest ball (smallest y; on a tie, the lowest index) splits.
+	int top = 0;
+	for (int i = 1; i < game->ball_count; i++)
+		if (game->balls[i].y < game->balls[top].y)
+			top = i;
+
+	Ball original = game->balls[top];
+	game->balls[game->ball_count++] = rotated(&original, SIN20, game->speed);
+	if (game->ball_count < MAX_BALLS)
+		game->balls[game->ball_count++] = rotated(&original, -SIN20, game->speed);
+	physics_enforce_min_vy(&game->balls[top], game->speed);
+	return true;
+}
+
+bool capsule_step(Game* game)
+{
+	Capsule* c = &game->capsule;
+	if (!c->active)
+		return false;
+	c->y += CAPSULE_SPEED;
+	if (rects_overlap(c->x, c->y, CAPSULE_W, CAPSULE_H, game->paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H)) {
+		c->active = false;
+		return true;
+	}
+	if (c->y - CAPSULE_H / 2.0f > SCREEN_H)
+		c->active = false;
+	return false;
+}
+
+bool rects_overlap(float ax, float ay, float aw, float ah, float bx, float by, float bw, float bh)
+{
+	return absf(ax - bx) * 2.0f < aw + bw && absf(ay - by) * 2.0f < ah + bh;
+}
+
 bool circle_overlaps_rect(float cx, float cy, float r, float rx, float ry, float rw, float rh)
 {
 	float nearest_x = clampf(cx, rx - rw / 2.0f, rx + rw / 2.0f);
@@ -100,6 +152,13 @@ static void break_brick(Game* game, int row, int col, EventList* events)
 	game->bricks_broken++;
 	game->score += POINTS_BRICK;
 	events_push(events, EVENT_BRICK_BROKEN, brick_center_x(col), brick_center_y(row));
+
+	// A capsule brick drops the capsule unless one is already falling.
+	if (game->bricks[row][col].drops_capsule && !game->capsule.active) {
+		game->capsule.active = true;
+		game->capsule.x = brick_center_x(col);
+		game->capsule.y = brick_center_y(row);
+	}
 }
 
 // Check the grid cells the ball overlaps, in row-major order. Every overlapped

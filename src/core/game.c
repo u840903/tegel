@@ -160,13 +160,22 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 	paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
 	step_balls(game, events);
 
+	if (capsule_step(game)) {
+		events_push(events, EVENT_CAPSULE_CAUGHT, game->paddle.x, PADDLE_Y);
+		if (!game_spawn_multiball(game) && game->ball_count >= MAX_BALLS)
+			game->score += CAPSULE_CAP_POINTS;   // already at the ball cap
+	}
+
 	if (!game->settings.fast_start)
 		set_speed(game, speed_for_bricks(game->bricks_broken));
 
 	if (game->bricks_left == 0) {
 		game->ball_count = 0;
+		game->capsule.active = false;
 		enter_state(game, STATE_LEVEL_CLEAR);
 	} else if (game->ball_count == 0) {
+		// A life is lost only when the last ball is gone.
+		game->capsule.active = false;
 		game->lives--;
 		events_push(events, EVENT_LIFE_LOST, game->paddle.x, PADDLE_Y);
 		enter_state(game, STATE_LIFE_LOST);

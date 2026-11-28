@@ -24,6 +24,7 @@ static LCDSprite* ball_sprites[MAX_BALLS];
 // sprites made every moving sprite's dirty area check all of them.)
 static LCDSprite* brick_layer_sprite;
 static LCDBitmap* brick_layer;
+static LCDSprite* capsule_sprite;
 static LCDSprite* scorebar_sprite;
 static LCDSprite* screen_sprite;
 
@@ -35,6 +36,9 @@ static LCDBitmap* squashed_paddle_bitmap;
 
 // Last values sent to each sprite, so sprites are only touched when something changed.
 static float last_paddle_x = -1.0f;
+static bool last_capsule_visible = false;
+static float last_capsule_y = -1.0f;
+static float last_capsule_x = -1.0f;
 static bool last_paddle_squashed = false;
 static float last_ball_x[MAX_BALLS];
 static float last_ball_y[MAX_BALLS];
@@ -108,6 +112,19 @@ static LCDBitmap* make_flash_bitmap(void)
 	LCDBitmap* bitmap = pd->graphics->newBitmap(w, h, kColorClear);
 	pd->graphics->pushContext(bitmap);
 	pd->graphics->drawRect(0, 0, w - 1, h - 1, kColorBlack);
+	pd->graphics->popContext();
+	return bitmap;
+}
+
+// Placeholder capsule: a rounded black pill with a white dot.
+static LCDBitmap* make_capsule_bitmap(void)
+{
+	int w = (int)CAPSULE_W;
+	int h = (int)CAPSULE_H;
+	LCDBitmap* bitmap = pd->graphics->newBitmap(w, h, kColorClear);
+	pd->graphics->pushContext(bitmap);
+	pd->graphics->fillRoundRect(0, 0, w, h, h / 2, kColorBlack);
+	pd->graphics->fillRect(w / 2 - 1, h / 2 - 1, 2, 2, kColorWhite);
 	pd->graphics->popContext();
 	return bitmap;
 }
@@ -253,6 +270,9 @@ void render_init(LCDFont* game_font)
 		for (int col = 0; col < BRICK_COLS; col++)
 			last_brick_image[row][col] = NULL;
 
+	capsule_sprite = make_sprite(make_capsule_bitmap(), Z_BALL);
+	pd->sprite->setVisible(capsule_sprite, 0);
+
 	scorebar_sprite = make_draw_sprite(SCREEN_W, SCOREBAR_H, draw_scorebar, Z_SCOREBAR);
 	screen_sprite = make_draw_sprite(SCREEN_W, SCREEN_H, draw_screen, Z_SCREEN);
 }
@@ -324,6 +344,17 @@ void render_sync(const Game* game)
 	}
 
 	sync_bricks(game);
+
+	bool capsule = game->capsule.active;
+	if (capsule != last_capsule_visible) {
+		pd->sprite->setVisible(capsule_sprite, capsule ? 1 : 0);
+		last_capsule_visible = capsule;
+	}
+	if (capsule && (game->capsule.y != last_capsule_y || game->capsule.x != last_capsule_x)) {
+		pd->sprite->moveTo(capsule_sprite, game->capsule.x, game->capsule.y);
+		last_capsule_y = game->capsule.y;
+		last_capsule_x = game->capsule.x;
+	}
 
 	if (game->score != shown_score || game->lives != shown_lives || game->high_score != shown_high) {
 		shown_score = game->score;

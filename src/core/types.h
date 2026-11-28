@@ -47,6 +47,7 @@ typedef enum {
 	EVENT_PADDLE_HIT,
 	EVENT_LIFE_LOST,
 	EVENT_GAME_ENDED,
+	EVENT_CAPSULE_CAUGHT,   // at (paddle x, paddle y)
 } EventType;
 
 typedef struct {
