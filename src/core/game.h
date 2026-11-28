@@ -4,7 +4,7 @@
 
 #include "core/types.h"
 
-// Set up a game. M1 starts directly in Serve.
+// Set up the game on the title screen.
 void game_init(Game* game, int level, const Settings* settings, int high_score);
 
 // Start a new game: reset score, lives, speed and level; keep the high score.

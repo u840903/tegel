@@ -70,6 +70,11 @@ static Game game_with_ball(float x, float y, float vx, float vy, float speed)
 	Game g;
 	Settings s = settings_with(1);
 	game_init(&g, 0, &s, 0);
+	// No bricks, so only walls and the paddle matter here.
+	for (int r = 0; r < BRICK_ROWS; r++)
+		for (int c = 0; c < BRICK_COLS; c++)
+			g.bricks[r][c].alive = false;
+	g.bricks_left = 0;
 	g.state = STATE_PLAY;
 	g.speed = speed;
 	g.ball_count = 1;
@@ -173,8 +178,12 @@ static void test_serve_and_launch(void)
 	GameInput in = { 0 };
 
 	game_init(&g, 0, &s, 0);
+	CHECK(g.state == STATE_TITLE);
+	in.a_pressed = true;
+	game_step(&g, &in, &ev);
 	CHECK(g.state == STATE_SERVE);
 
+	in.a_pressed = false;
 	in.crank_hundredths = 1000;   // move right 15 px; the ball follows the paddle
 	game_step(&g, &in, &ev);
 	CHECK(near(g.balls[0].x, g.paddle.x, 0.0001f));
@@ -195,16 +204,22 @@ static void test_settings_apply_at_next_serve(void)
 	GameInput in = { 0 };
 
 	game_init(&g, 0, &low, 0);
-	game_set_menu_settings(&g, &high);
-	CHECK(g.settings.sensitivity == 0);     // not yet
-
-	// Lose the ball: back to Serve, which takes the new snapshot.
 	in.a_pressed = true;
-	game_step(&g, &in, &ev);
+	game_step(&g, &in, &ev);     // Title -> Serve
+	game_step(&g, &in, &ev);     // launch
+	CHECK(g.state == STATE_PLAY);
+	game_set_menu_settings(&g, &high);
 	in.a_pressed = false;
+	game_step(&g, &in, &ev);
+	CHECK(g.settings.sensitivity == 0);     // not during play
+
+	// Lose the ball: LifeLost, then back to Serve, which takes the new snapshot.
 	g.balls[0].y = SCREEN_H + 10.0f;
 	g.balls[0].vy = 1.0f;
 	game_step(&g, &in, &ev);
+	CHECK(g.state == STATE_LIFE_LOST);
+	for (int i = 0; i < LIFE_LOST_FRAMES; i++)
+		game_step(&g, &in, &ev);
 	CHECK(g.state == STATE_SERVE);
 	CHECK(g.settings.sensitivity == 2);
 }
@@ -218,6 +233,9 @@ static void test_settings_apply_immediately_in_serve(void)
 	GameInput in = { 0 };
 
 	game_init(&g, 0, &low, 0);
+	in.a_pressed = true;
+	game_step(&g, &in, &ev);
+	in.a_pressed = false;
 	CHECK(g.state == STATE_SERVE);
 	game_set_menu_settings(&g, &high);
 	game_step(&g, &in, &ev);

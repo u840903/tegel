@@ -9,6 +9,17 @@
 #define BOUNCE_DIR_COUNT 13
 extern const float BOUNCE_DIRS[BOUNCE_DIR_COUNT][2];
 
+// Centre of the brick in a grid cell.
+static inline float brick_center_x(int col)
+{
+	return BRICK_SIDE + (float)col * BRICK_W + BRICK_W / 2.0f;
+}
+
+static inline float brick_center_y(int row)
+{
+	return BRICK_TOP + (float)row * BRICK_H + BRICK_H / 2.0f;
+}
+
 // Sensitivity in px per degree for a Settings.sensitivity index.
 float physics_sensitivity(uint8_t index);
 
@@ -16,7 +27,8 @@ float physics_sensitivity(uint8_t index);
 // and clamp it inside the walls.
 void paddle_apply_crank(Paddle* paddle, int16_t crank_hundredths, const Settings* settings);
 
-// Move ball i by one frame at the game speed. Handles walls and the paddle.
+// Move ball i by one frame at the game speed. Handles walls, bricks and the paddle.
+// Breaking a brick updates the grid, bricks_left, bricks_broken and the score.
 // Returns true while the ball is still in play, false once it is lost.
 bool ball_step(Game* game, int i, EventList* events);
 
@@ -25,5 +37,8 @@ void ball_launch(Ball* ball, float paddle_x, float speed);
 
 // Make sure |vy| is at least MIN_VY_RATIO * speed, keeping the speed.
 void physics_enforce_min_vy(Ball* ball, float speed);
+
+// True if a circle overlaps an axis-aligned rectangle given by its centre and size.
+bool circle_overlaps_rect(float cx, float cy, float r, float rx, float ry, float rw, float rh);
 
 #endif

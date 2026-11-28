@@ -73,14 +73,86 @@ void physics_enforce_min_vy(Ball* ball, float speed)
 	ball->vy = vy;
 }
 
-// True if the ball's circle overlaps the axis-aligned rectangle given by its centre and size.
-static bool circle_overlaps_rect(float cx, float cy, float r, float rx, float ry, float rw, float rh)
+bool circle_overlaps_rect(float cx, float cy, float r, float rx, float ry, float rw, float rh)
 {
 	float nearest_x = clampf(cx, rx - rw / 2.0f, rx + rw / 2.0f);
 	float nearest_y = clampf(cy, ry - rh / 2.0f, ry + rh / 2.0f);
 	float dx = cx - nearest_x;
 	float dy = cy - nearest_y;
 	return dx * dx + dy * dy < r * r;
+}
+
+static int floor_to_int(float v)
+{
+	int i = (int)v;
+	return v < (float)i ? i - 1 : i;
+}
+
+static int clampi(int v, int lo, int hi)
+{
+	return v < lo ? lo : (v > hi ? hi : v);
+}
+
+static void break_brick(Game* game, int row, int col, EventList* events)
+{
+	game->bricks[row][col].alive = false;
+	game->bricks_left--;
+	game->bricks_broken++;
+	game->score += POINTS_BRICK;
+	events_push(events, EVENT_BRICK_BROKEN, brick_center_x(col), brick_center_y(row));
+}
+
+// Check the grid cells the ball overlaps, in row-major order. Every overlapped
+// brick breaks. The ball is pushed out of each one and reverses at most once
+// per axis per sub-step.
+static void collide_bricks(Game* game, Ball* ball, bool* flipped_x, bool* flipped_y,
+                           EventList* events)
+{
+	float top = ball->y - BALL_R;
+	float bottom = ball->y + BALL_R;
+	float grid_bottom = BRICK_TOP + (float)BRICK_ROWS * BRICK_H;
+	if (bottom < BRICK_TOP || top > grid_bottom)
+		return;
+
+	int row_min = clampi(floor_to_int((top - BRICK_TOP) / BRICK_H), 0, BRICK_ROWS - 1);
+	int row_max = clampi(floor_to_int((bottom - BRICK_TOP) / BRICK_H), 0, BRICK_ROWS - 1);
+	int col_min = clampi(floor_to_int((ball->x - BALL_R - BRICK_SIDE) / BRICK_W), 0, BRICK_COLS - 1);
+	int col_max = clampi(floor_to_int((ball->x + BALL_R - BRICK_SIDE) / BRICK_W), 0, BRICK_COLS - 1);
+
+	for (int row = row_min; row <= row_max; row++) {
+		for (int col = col_min; col <= col_max; col++) {
+			if (!game->bricks[row][col].alive)
+				continue;
+			float cx = brick_center_x(col);
+			float cy = brick_center_y(row);
+			if (!circle_overlaps_rect(ball->x, ball->y, BALL_R, cx, cy, BRICK_W, BRICK_H))
+				continue;
+
+			break_brick(game, row, col, events);
+
+			// Which side was hit: compare the ball centre with the nearest point on the brick.
+			float nearest_x = clampf(ball->x, cx - BRICK_W / 2.0f, cx + BRICK_W / 2.0f);
+			float nearest_y = clampf(ball->y, cy - BRICK_H / 2.0f, cy + BRICK_H / 2.0f);
+			float dx = ball->x - nearest_x;
+			float dy = ball->y - nearest_y;
+			if (dx == 0.0f && dy == 0.0f)
+				dy = ball->vy > 0.0f ? -1.0f : 1.0f;   // centre inside: treat as a top/bottom hit
+
+			if (absf(dx) > absf(dy)) {
+				if (!*flipped_x) {
+					ball->vx = dx > 0.0f ? absf(ball->vx) : -absf(ball->vx);
+					*flipped_x = true;
+				}
+				ball->x = dx > 0.0f ? cx + BRICK_W / 2.0f + BALL_R : cx - BRICK_W / 2.0f - BALL_R;
+			} else {
+				if (!*flipped_y) {
+					ball->vy = dy > 0.0f ? absf(ball->vy) : -absf(ball->vy);
+					*flipped_y = true;
+				}
+				ball->y = dy > 0.0f ? cy + BRICK_H / 2.0f + BALL_R : cy - BRICK_H / 2.0f - BALL_R;
+			}
+		}
+	}
 }
 
 static int substep_count(float speed)
@@ -133,6 +205,11 @@ bool ball_step(Game* game, int i, EventList* events)
 			ball->y = WALL_TOP + BALL_R;
 			ball->vy = absf(ball->vy);
 		}
+
+		// Bricks.
+		bool flipped_x = false;
+		bool flipped_y = false;
+		collide_bricks(game, ball, &flipped_x, &flipped_y, events);
 
 		// Paddle: only balls moving down bounce. A side hit counts as a top hit.
 		if (ball->vy > 0.0f &&

@@ -37,7 +37,7 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 		pd->graphics->setFont(font);
 
 		input_init();
-		render_init();
+		render_init(font);
 		menu_init(&menu_settings);
 		game_init(&game, 0, &menu_settings, 0);
 

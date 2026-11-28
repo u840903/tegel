@@ -13,6 +13,21 @@ static void on_sensitivity(void* userdata)
 	target->sensitivity = (uint8_t)pd->system->getMenuItemValue(sensitivity_item);
 }
 
+#ifdef TEGEL_DEBUG
+static PDMenuItem* debug_item = NULL;
+
+// Overlay and Stress take effect from M2.5.
+static const char* DEBUG_OPTIONS[] = { "Normal", "Overlay", "Stress", "Fast start" };
+enum { DEBUG_NORMAL, DEBUG_OVERLAY, DEBUG_STRESS, DEBUG_FAST_START };
+
+static void on_debug(void* userdata)
+{
+	(void)userdata;
+	int mode = pd->system->getMenuItemValue(debug_item);
+	target->fast_start = (mode == DEBUG_FAST_START);
+}
+#endif
+
 void menu_init(Settings* settings)
 {
 	target = settings;
@@ -21,4 +36,10 @@ void menu_init(Settings* settings)
 	                                                  on_sensitivity, NULL);
 	pd->system->setMenuItemValue(sensitivity_item, SENS_DEFAULT_INDEX);
 	settings->sensitivity = SENS_DEFAULT_INDEX;
+
+#ifdef TEGEL_DEBUG
+	debug_item = pd->system->addOptionsMenuItem("Debug", DEBUG_OPTIONS, 4, on_debug, NULL);
+	settings->fast_start = false;
+	settings->stress = false;
+#endif
 }

@@ -13,7 +13,7 @@ A crank-controlled brick-breaker for Playdate, written in C. The author plays bu
 
 ## Current milestone
 
-M0 and M1 are done (2026-11-28). M1 result: the crank is fun, so it stays the control. High sensitivity is the default, and boost is always on. Next is **M2: minimum complete game**. See "Detailed Implementation Plan" in the design.
+M0, M1 and M2 are done (2026-11-28). M1 result: the crank is fun, so it stays the control. High sensitivity is the default, and boost is always on. M2 result: the author played to game over and to a win on the device, and ran the Fast start top-speed test with no pass-through. Next is **M2.5: debug tools**. See "Detailed Implementation Plan" in the design.
 
 ## SDK
 

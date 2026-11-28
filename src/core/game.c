@@ -2,7 +2,9 @@
 
 #include <string.h>
 
+#include "core/level.h"
 #include "core/physics.h"
+#include "levels/level_list.h"
 
 static void enter_state(Game* game, GameState state)
 {
@@ -23,8 +25,40 @@ static void enter_serve(Game* game)
 {
 	game->settings = game->menu_settings;   // settings snapshot
 	game->ball_count = 1;
+	game->capsule.active = false;
 	place_ball_on_paddle(game);
 	enter_state(game, STATE_SERVE);
+}
+
+// Change the game speed and rescale every ball's velocity to match.
+static void set_speed(Game* game, float speed)
+{
+	if (speed > BALL_SPEED_MAX)
+		speed = BALL_SPEED_MAX;
+	if (speed == game->speed)
+		return;
+	float scale = speed / game->speed;
+	for (int i = 0; i < game->ball_count; i++) {
+		game->balls[i].vx *= scale;
+		game->balls[i].vy *= scale;
+	}
+	game->speed = speed;
+}
+
+static float speed_for_bricks(int bricks_broken)
+{
+	int steps = bricks_broken / BALL_SPEED_STEP_BRICKS;
+	return BALL_SPEED_START + (float)steps * BALL_SPEED_STEP;
+}
+
+static void end_game(Game* game, GameState state, EventList* events)
+{
+	if (game->score > game->high_score) {
+		game->high_score = game->score;
+		game->new_high_score = true;
+	}
+	enter_state(game, state);
+	events_push(events, EVENT_GAME_ENDED, 0.0f, 0.0f);
 }
 
 void game_new(Game* game, const Settings* settings)
@@ -33,9 +67,12 @@ void game_new(Game* game, const Settings* settings)
 	game->score = 0;
 	game->new_high_score = false;
 	game->lives = START_LIVES;
-	game->speed = BALL_SPEED_START;
+	game->level = 0;
 	game->bricks_broken = 0;
+	game->ball_count = 0;
+	game->speed = settings->fast_start ? BALL_SPEED_MAX : BALL_SPEED_START;
 	game->paddle.x = SCREEN_W / 2.0f;
+	level_load(LEVELS[0], game);
 	enter_serve(game);
 }
 
@@ -44,7 +81,12 @@ void game_init(Game* game, int level, const Settings* settings, int high_score)
 	memset(game, 0, sizeof(*game));
 	game->level = level;
 	game->high_score = high_score;
-	game_new(game, settings);
+	game->menu_settings = *settings;
+	game->settings = *settings;
+	game->paddle.x = SCREEN_W / 2.0f;
+	game->speed = BALL_SPEED_START;
+	level_load(LEVELS[level < LEVEL_COUNT ? level : 0], game);
+	enter_state(game, STATE_TITLE);
 }
 
 void game_set_menu_settings(Game* game, const Settings* settings)
@@ -66,12 +108,42 @@ static void step_balls(Game* game, EventList* events)
 	}
 }
 
+static void step_play(Game* game, const GameInput* input, EventList* events)
+{
+	paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
+	step_balls(game, events);
+
+	if (!game->settings.fast_start)
+		set_speed(game, speed_for_bricks(game->bricks_broken));
+
+	if (game->bricks_left == 0) {
+		game->ball_count = 0;
+		enter_state(game, STATE_LEVEL_CLEAR);
+	} else if (game->ball_count == 0) {
+		game->lives--;
+		events_push(events, EVENT_LIFE_LOST, game->paddle.x, PADDLE_Y);
+		enter_state(game, STATE_LIFE_LOST);
+	}
+}
+
 void game_step(Game* game, const GameInput* input, EventList* events)
 {
 	events_clear(events);
 	game->state_timer++;
 
+	// Docking the crank pauses from Serve and Play only.
+	if ((game->state == STATE_SERVE || game->state == STATE_PLAY) && input->docked) {
+		game->paused_from = game->state;
+		enter_state(game, STATE_PAUSED);
+		return;
+	}
+
 	switch (game->state) {
+	case STATE_TITLE:
+		if (input->a_pressed)
+			game_new(game, &game->menu_settings);
+		break;
+
 	case STATE_SERVE:
 		// Menu changes apply right away while the ball rests on the paddle.
 		// The snapshot is fixed from the launch until the next Serve.
@@ -85,15 +157,40 @@ void game_step(Game* game, const GameInput* input, EventList* events)
 		break;
 
 	case STATE_PLAY:
-		paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
-		step_balls(game, events);
-		// M1: no lives yet. A lost ball returns to Serve, which also applies
-		// any menu change. M2 adds LifeLost and GameOver.
-		if (game->ball_count == 0)
-			enter_serve(game);
+		step_play(game, input, events);
 		break;
 
-	default:
+	case STATE_PAUSED:
+		if (!input->docked)
+			enter_state(game, game->paused_from);
+		break;
+
+	case STATE_LIFE_LOST:
+		if (game->state_timer >= LIFE_LOST_FRAMES) {
+			if (game->lives > 0)
+				enter_serve(game);
+			else
+				end_game(game, STATE_GAME_OVER, events);
+		}
+		break;
+
+	case STATE_LEVEL_CLEAR:
+		if (game->state_timer >= LEVEL_CLEAR_FRAMES) {
+			if (game->level + 1 < LEVEL_COUNT) {
+				game->level++;
+				level_load(LEVELS[game->level], game);
+				enter_serve(game);
+			} else {
+				game->score += game->lives * LIFE_BONUS;
+				end_game(game, STATE_WIN, events);
+			}
+		}
+		break;
+
+	case STATE_GAME_OVER:
+	case STATE_WIN:
+		if (input->a_pressed)
+			enter_state(game, STATE_TITLE);
 		break;
 	}
 }
