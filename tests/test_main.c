@@ -4,15 +4,11 @@
 int test_failures = 0;
 int test_checks = 0;
 
-// M0 placeholder. Replaced by real test groups from M1 on.
-static void test_placeholder(void)
-{
-	CHECK(1 + 1 == 2);
-}
+void test_physics(void);
 
 int main(void)
 {
-	test_placeholder();
+	test_physics();
 
 	printf("%d checks, %d failures\n", test_checks, test_failures);
 	return test_failures == 0 ? 0 : 1;

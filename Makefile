@@ -64,7 +64,7 @@ HOST_FLAGS = -std=c11 $(WARN) -fsanitize=address,undefined -g -Isrc
 TEST_SRC  = $(wildcard src/core/*.c src/levels/*.c tests/*.c)
 CORE_SRC  = $(wildcard src/core/*.c src/levels/*.c)
 
-.PHONY: test replay
+.PHONY: test replay install
 
 test:
 	@if [ -d src/core ] && grep -rnE '\b(malloc|calloc|realloc|free|sinf|cosf|atan2f)[[:space:]]*\(' src/core; then \
@@ -76,3 +76,7 @@ test:
 replay:
 	$(HOST_CC) $(HOST_FLAGS) $(CORE_SRC) tools/replay.c -o tools/replay
 	./tools/replay $(REC) $(FRAME)
+
+# Copy the built game to a USB-connected Playdate and start it.
+install: all
+	./tools/install.sh $(PRODUCT)

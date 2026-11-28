@@ -1,15 +1,20 @@
 // Tegel entry point: the bridge between the Playdate OS and the game.
-// See docs/designs/tegel.md, Detailed Implementation Plan item 7.
+// See docs/designs/tegel.md, Technical Plan §2.
 
-#include <string.h>
+#include "core/game.h"
+#include "platform/input.h"
+#include "platform/menu.h"
+#include "platform/pd.h"
+#include "platform/render.h"
 
-#include "pd_api.h"
+PlaydateAPI* pd = NULL;
 
-static PlaydateAPI* pd = NULL;
 static LCDFont* font = NULL;
-
 static const char* const FONT_PATH = "/System/Fonts/Asheville-Sans-14-Bold.pft";
-static const char* const TITLE = "Tegel";
+
+static Game game;
+static Settings menu_settings;
+static EventList events;
 
 static int update(void* userdata);
 
@@ -20,8 +25,8 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 {
 	(void)arg;
 
-	if (event == kEventInit)
-	{
+	switch (event) {
+	case kEventInit: {
 		pd = playdate;
 		pd->display->setRefreshRate(50);
 
@@ -31,7 +36,22 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 			pd->system->error("Couldn't load font %s: %s", FONT_PATH, err);
 		pd->graphics->setFont(font);
 
+		input_init();
+		render_init();
+		menu_init(&menu_settings);
+		game_init(&game, 0, &menu_settings, 0);
+
 		pd->system->setUpdateCallback(update, NULL);
+		break;
+	}
+
+	case kEventResume:
+		// Cranking done while the system menu was open must not move the paddle.
+		input_discard_next_crank();
+		break;
+
+	default:
+		break;
 	}
 
 	return 0;
@@ -41,13 +61,14 @@ static int update(void* userdata)
 {
 	(void)userdata;
 
-	pd->graphics->clear(kColorWhite);
+	GameInput input;
+	input_read(&input);
 
-	int width = pd->graphics->getTextWidth(font, TITLE, strlen(TITLE), kASCIIEncoding, 0);
-	pd->graphics->drawText(TITLE, strlen(TITLE), kASCIIEncoding,
-	                       (LCD_COLUMNS - width) / 2, (LCD_ROWS - 16) / 2);
+	game_set_menu_settings(&game, &menu_settings);
+	game_step(&game, &input, &events);
 
-	pd->system->drawFPS(0, 0);
+	render_sync(&game);
+	pd->system->drawFPS(380, 0);
 
 	return 1;
 }

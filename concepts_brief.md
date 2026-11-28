@@ -229,6 +229,7 @@ Use `playdate.datastore` to store `{ version = 1, highScore = n }`. If the save 
 | D6 | The author draws the art | The AI cannot produce good pixel art. |
 | D7 | No audio in version 1; game events still reported through one function | Cuts the riskiest, least defined goal. Sound can be added later without changing the physics code. |
 | D8 | Multiball lasts until balls are lost; a life is lost only when the last ball is gone | No timer, so no "on expire" hook is needed. |
+| D10 | M1 passed: crank control kept, default sensitivity High, crank boost always on (2026-11-28) | Author tested on the device. |
 | D9 | If the crank fails the M1 fun test, switch to D-pad control (decided 2026-11-28) | Keeps the project going; the crank is the point, but not worth abandoning the game over. |
 
 **Open, with the milestone each must be decided by:**

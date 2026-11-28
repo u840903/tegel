@@ -13,7 +13,7 @@ A crank-controlled brick-breaker for Playdate, written in C. The author plays bu
 
 ## Current milestone
 
-M0 is done (2026-11-28). Next is **M1: toy (paddle, ball, walls, crank)**. See "Detailed Implementation Plan" in the design.
+M0 and M1 are done (2026-11-28). M1 result: the crank is fun, so it stays the control. High sensitivity is the default, and boost is always on. Next is **M2: minimum complete game**. See "Detailed Implementation Plan" in the design.
 
 ## SDK
 
@@ -37,6 +37,7 @@ M0 is done (2026-11-28). Next is **M1: toy (paddle, ball, walls, crank)**. See "
 - `make DEBUG=1` does the same with the debug tools, in a separate `build-debug/` folder.
 - `make test` runs the Mac unit tests with address and undefined-behaviour checks.
 - `make replay REC=recordings/x.dat [FRAME=N]` replays a recording on the Mac. It is available from M2.5.
+- `make install` builds, then copies `Tegel.pdx` to a USB-connected Playdate and starts it (`tools/install.sh`: `pdutil datadisk`, copy to `/Volumes/PLAYDATE/Games/`, eject, `pdutil run`).
 - `make clean` removes build output.
 - `make debug` (lowercase) is `common.mk`'s unoptimised build. It is **not** the same as `make DEBUG=1`.
 - **Simulator console:** `print`/`logToConsole` output shows in the Simulator's console window (Window → Console).
@@ -44,4 +45,4 @@ M0 is done (2026-11-28). Next is **M1: toy (paddle, ball, walls, crank)**. See "
 ## Facts still to confirm on the device
 
 - [ ] `update()` stops being called while the system menu is open.
-- [ ] Device data-disk steps and the data folder path on the device.
+- [x] Data-disk mode works from the Mac with `pdutil <port> datadisk`; the device mounts at `/Volumes/PLAYDATE` with `Games/` at its root (confirmed 2026-11-28 by `make install`). The data folder for recordings is expected at `/Volumes/PLAYDATE/Data/com.u840903.tegel/`. Check this the first time a recording is copied.

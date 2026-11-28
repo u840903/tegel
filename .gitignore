@@ -14,3 +14,6 @@ tools/replay
 .DS_Store
 
 # recordings/ is kept on purpose: recordings reproduce bugs.
+
+# Editor settings
+.nova/

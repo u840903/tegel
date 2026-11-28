@@ -23,7 +23,9 @@ open -a "/Users/u/Developer/PlaydateSDK/bin/Playdate Simulator.app" Tegel.pdx
 ## Play on the Playdate
 
 1. Connect the Playdate to the Mac with the USB cable and unlock it.
-2. In the Simulator, choose **Device → Upload Game to Device**.
+2. In Terminal, in this folder, type `make install`. It builds the game, copies it to the Playdate and starts it.
+
+You can also choose **Device → Upload Game to Device** in the Simulator instead.
 
 ## Debug version
 

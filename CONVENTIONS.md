@@ -22,10 +22,7 @@ Every Claude session follows these rules. The design is in [docs/designs/tegel.m
     - The game runs in the Simulator.
 
     Commit at the end of each milestone.
-11. **Menu items.** At most 3 system menu items:
-    - Sensitivity
-    - Debug, in debug builds
-    - Crank boost, until M1 decides it
+11. **Menu items.** At most 3 system menu items: Sensitivity, plus Debug in debug builds. Crank boost was removed after M1. It is always on, set by `CRANK_BOOST` in `config.h`.
 12. **No trig in `src/core/`.** No `sinf`, `cosf` or `atan2f`. Use the constant tables.
 13. **Empty parameter lists.** Functions without parameters are declared `(void)`. Unused callback parameters get `(void)param;`.
 14. **Include paths.** Includes are written from `src/`, for example `#include "core/types.h"`.

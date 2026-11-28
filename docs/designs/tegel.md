@@ -235,8 +235,8 @@ All positions are **centres**, which matches the SDK's sprite default. The scree
 
 *   The paddle moves by `crank change × sensitivity` and is clamped at the walls.
 *   **Sensitivity** is a system menu options item: Low, Mid and High (1.0, 1.5 and 2.0 px per degree). The default is Mid.
-*   **Crank boost (debug builds, until M1 decides):** each degree beyond 10° in one frame counts as 1.5°. After M1, the chosen behaviour is fixed in `config.h`. Then the menu item, the `Settings` field, the recording field and the boost tests are deleted.
-*   **Settings snapshot:** `Settings` (sensitivity, boost, fast start, stress) is copied into the game on each entry to Serve. A menu change takes effect at the next serve. Every serve is in the recording, so replay stays exact.
+*   **Crank boost** is always on (author choice after M1, 2026-11-28): each degree beyond 10° in one frame counts as 1.5°. The default sensitivity is High.
+*   **Settings snapshot:** `Settings` (sensitivity, boost, fast start, stress) follows the menu while the ball rests on the paddle (Serve). It is fixed from the launch until the next Serve. A change made during play shows in the score bar as pending and takes effect at the next serve. The recording stores the settings in force at each launch, so replay stays exact.
 *   **M1 no-go fallback:** if the author judges the crank no fun in M1, the game switches to the D-pad. Left and right move the paddle at a constant speed set in `config.h`. Docking then stops pausing the game (author decision, 2026-11-28).
 
 ### 6. Collision and bounce
