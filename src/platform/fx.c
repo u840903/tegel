@@ -32,12 +32,19 @@ typedef struct {
 	float x, y, vx, vy;
 	int life;            // frames left
 	int size;            // 2 or 3 px
+	int group;           // the burst it came from: one dirty rect per burst
 } Particle;
 
 static Particle particles[MAX_PARTICLES];
 static LCDBitmap* particle_chips[3];      // the particle art frames; NULL = plain squares
 enum { PARTICLE_FRAMES = 3, PARTICLE_ART_SIZE = 4 };
 static int next_particle;          // reuse the oldest slot when the pool is full
+
+// Each burst gets one of 16 group ids, used in turn. If more than 16 bursts
+// are in flight, two share an id and their dirty rect covers both: still
+// correct, just a larger area.
+enum { PARTICLE_GROUPS = 16 };
+static int next_group;
 
 static uint8_t brick_flash[BRICK_ROWS][BRICK_COLS];
 static int squash_timer;
@@ -88,11 +95,12 @@ void fx_init(void)
 
 // ---- particles --------------------------------------------------------------
 
-static void spawn_particle(float x, float y)
+static void spawn_particle(float x, float y, int group)
 {
 	Particle* p = &particles[next_particle];
 	next_particle = (next_particle + 1) % MAX_PARTICLES;
 	p->active = true;
+	p->group = group;
 	p->x = x + rng_range(-BRICK_W / 3.0f, BRICK_W / 3.0f);
 	p->y = y + rng_range(-BRICK_H / 3.0f, BRICK_H / 3.0f);
 	p->vx = rng_range(-2.0f, 2.0f);
@@ -103,37 +111,45 @@ static void spawn_particle(float x, float y)
 static void burst(float x, float y)
 {
 	int n = FX_PARTICLES_MIN + (int)(rng_next() % (uint32_t)(FX_PARTICLES_MAX - FX_PARTICLES_MIN + 1));
+	int group = next_group;
+	next_group = (next_group + 1) % PARTICLE_GROUPS;
 	for (int i = 0; i < n; i++)
-		spawn_particle(x, y);
+		spawn_particle(x, y, group);
 }
 
 static void update_particles(bool stress)
 {
+	int active = 0;
 	for (int i = 0; i < MAX_PARTICLES; i++) {
 		Particle* p = &particles[i];
-		if (p->active) {
-			p->x += p->vx;
-			p->y += p->vy;
-			p->vy += FX_PARTICLE_GRAVITY;
-			if (--p->life <= 0)
-				p->active = false;
-		}
-		// Stress: keep the whole pool busy.
-		if (!p->active && stress) {
-			int col = (int)(rng_next() % BRICK_COLS);
-			int row = (int)(rng_next() % BRICK_ROWS);
-			int saved = next_particle;
-			next_particle = i;
-			spawn_particle(brick_center_x(col), brick_center_y(row));
-			next_particle = saved;
-		}
+		if (!p->active)
+			continue;
+		p->x += p->vx;
+		p->y += p->vy;
+		p->vy += FX_PARTICLE_GRAVITY;
+		if (--p->life <= 0)
+			p->active = false;
+		else
+			active++;
+	}
+	// Stress: keep the pool nearly full with whole bursts, as real play makes them.
+	while (stress && active <= MAX_PARTICLES - FX_PARTICLES_MAX) {
+		int col = (int)(rng_next() % BRICK_COLS);
+		int row = (int)(rng_next() % BRICK_ROWS);
+		burst(brick_center_x(col), brick_center_y(row));
+		active += FX_PARTICLES_MIN;   // at least this many were added
 	}
 }
 
-// Particles are drawn straight onto the frame after the sprites, and their
-// area is marked dirty so the sprite system repaints it next frame.
+// Particles are drawn straight onto the frame after the sprites. Each burst's
+// area is marked dirty once, so the sprite system repaints about one rect per
+// broken brick next frame instead of one per particle.
 void fx_draw_particles(void)
 {
+	LCDRect area[PARTICLE_GROUPS];
+	for (int g = 0; g < PARTICLE_GROUPS; g++)
+		area[g] = (LCDRect){ 0, 0, 0, 0 };   // empty: right == left
+
 	for (int i = 0; i < MAX_PARTICLES; i++) {
 		const Particle* p = &particles[i];
 		if (!p->active)
@@ -148,9 +164,20 @@ void fx_draw_particles(void)
 		} else {
 			pd->graphics->fillRect(x, y, size, size, kColorWhite);
 		}
-		LCDRect dirty = { x, x + size, y, y + size };
-		pd->sprite->addDirtyRect(dirty);
+		LCDRect* a = &area[p->group];
+		if (a->right == a->left) {
+			*a = (LCDRect){ x, x + size, y, y + size };
+		} else {
+			if (x < a->left) a->left = x;
+			if (x + size > a->right) a->right = x + size;
+			if (y < a->top) a->top = y;
+			if (y + size > a->bottom) a->bottom = y + size;
+		}
 	}
+
+	for (int g = 0; g < PARTICLE_GROUPS; g++)
+		if (area[g].right != area[g].left)
+			pd->sprite->addDirtyRect(area[g]);
 }
 
 int fx_particle_count(void)
