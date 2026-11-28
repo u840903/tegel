@@ -88,36 +88,65 @@ static Ball rotated(const Ball* b, float sin_a, float speed)
 
 bool game_spawn_multiball(Game* game)
 {
-	if (game->ball_count == 0 || game->ball_count >= MAX_BALLS)
+	int n = game->ball_count;
+	if (n == 0 || n >= MAX_BALLS)
 		return false;
 
-	// The highest ball (smallest y; on a tie, the lowest index) splits.
-	int top = 0;
-	for (int i = 1; i < game->ball_count; i++)
-		if (game->balls[i].y < game->balls[top].y)
-			top = i;
+	// Split order: highest first. Insertion sort keeps equal heights in index order.
+	int order[MAX_BALLS];
+	for (int i = 0; i < n; i++) {
+		int j = i;
+		while (j > 0 && game->balls[i].y < game->balls[order[j - 1]].y) {
+			order[j] = order[j - 1];
+			j--;
+		}
+		order[j] = i;
+	}
 
-	Ball original = game->balls[top];
-	game->balls[game->ball_count++] = rotated(&original, SIN20, game->speed);
-	if (game->ball_count < MAX_BALLS)
-		game->balls[game->ball_count++] = rotated(&original, -SIN20, game->speed);
-	physics_enforce_min_vy(&game->balls[top], game->speed);
+	for (int k = 0; k < n && game->ball_count < MAX_BALLS; k++) {
+		Ball original = game->balls[order[k]];
+		game->balls[game->ball_count++] = rotated(&original, SIN20, game->speed);
+		if (game->ball_count < MAX_BALLS)
+			game->balls[game->ball_count++] = rotated(&original, -SIN20, game->speed);
+		physics_enforce_min_vy(&game->balls[order[k]], game->speed);
+	}
 	return true;
 }
 
-bool capsule_step(Game* game)
+int capsule_step(Game* game)
 {
-	Capsule* c = &game->capsule;
-	if (!c->active)
-		return false;
-	c->y += CAPSULE_SPEED;
-	if (rects_overlap(c->x, c->y, CAPSULE_W, CAPSULE_H, game->paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H)) {
-		c->active = false;
-		return true;
+	int caught = 0;
+	for (int i = 0; i < MAX_CAPSULES; i++) {
+		Capsule* c = &game->capsules[i];
+		if (!c->active)
+			continue;
+		c->y += CAPSULE_SPEED;
+		if (rects_overlap(c->x, c->y, CAPSULE_W, CAPSULE_H, game->paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H)) {
+			c->active = false;
+			caught++;
+		} else if (c->y - CAPSULE_H / 2.0f > SCREEN_H) {
+			c->active = false;
+		}
 	}
-	if (c->y - CAPSULE_H / 2.0f > SCREEN_H)
-		c->active = false;
+	return caught;
+}
+
+bool capsule_spawn(Game* game, float x, float y)
+{
+	for (int i = 0; i < MAX_CAPSULES; i++) {
+		Capsule* c = &game->capsules[i];
+		if (!c->active) {
+			*c = (Capsule){ true, x, y };
+			return true;
+		}
+	}
 	return false;
+}
+
+void capsules_clear(Game* game)
+{
+	for (int i = 0; i < MAX_CAPSULES; i++)
+		game->capsules[i].active = false;
 }
 
 bool rects_overlap(float ax, float ay, float aw, float ah, float bx, float by, float bw, float bh)
@@ -153,12 +182,10 @@ static void break_brick(Game* game, int row, int col, EventList* events)
 	game->score += POINTS_BRICK;
 	events_push(events, EVENT_BRICK_BROKEN, brick_center_x(col), brick_center_y(row));
 
-	// A capsule brick drops the capsule unless one is already falling.
-	if (game->bricks[row][col].drops_capsule && !game->capsule.active) {
-		game->capsule.active = true;
-		game->capsule.x = brick_center_x(col);
-		game->capsule.y = brick_center_y(row);
-	}
+	// A capsule brick always drops a capsule. level_check keeps the number of
+	// capsule bricks within MAX_CAPSULES, so a free slot always exists.
+	if (game->bricks[row][col].drops_capsule)
+		capsule_spawn(game, brick_center_x(col), brick_center_y(row));
 }
 
 // Check the grid cells the ball overlaps, in row-major order. Every overlapped

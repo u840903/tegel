@@ -25,7 +25,7 @@ static void enter_serve(Game* game)
 {
 	game->settings = game->menu_settings;   // settings snapshot
 	game->ball_count = 1;
-	game->capsule.active = false;
+	capsules_clear(game);
 	place_ball_on_paddle(game);
 	enter_state(game, STATE_SERVE);
 }
@@ -110,11 +110,12 @@ static void step_balls(Game* game, EventList* events)
 	}
 }
 
-// Stress scene: full grid, 3 balls at top speed spread across the bounce
-// directions. The bottom reflects and bricks come back, so it runs forever.
+// Stress scene: full grid, MAX_BALLS balls at top speed spread across the bounce
+// directions, and every capsule slot falling. The bottom reflects, bricks and
+// capsules come back, so it runs forever.
 static void start_stress(Game* game)
 {
-	static const int DIRS[MAX_BALLS] = { 3, 6, 9 };
+	static const int DIRS[MAX_BALLS] = { 2, 3, 4, 5, 6, 7, 8, 9, 10 };
 	for (int r = 0; r < BRICK_ROWS; r++)
 		for (int c = 0; c < BRICK_COLS; c++) {
 			game->bricks[r][c].alive = true;
@@ -132,22 +133,38 @@ static void start_stress(Game* game)
 	}
 }
 
+// Every capsule caught this frame splits every ball, or gives points at the cap.
+static void catch_capsules(Game* game, EventList* events)
+{
+	for (int caught = capsule_step(game); caught > 0; caught--) {
+		events_push(events, EVENT_CAPSULE_CAUGHT, game->paddle.x, PADDLE_Y);
+		if (!game_spawn_multiball(game) && game->ball_count >= MAX_BALLS)
+			game->score += CAPSULE_CAP_POINTS;   // already at the ball cap
+	}
+}
+
 static void step_stress(Game* game, const GameInput* input, EventList* events)
 {
 	// Leaving Stress in the menu ends the scene.
 	if (!game->menu_settings.stress) {
 		game->ball_count = 0;
+		capsules_clear(game);
 		enter_state(game, STATE_TITLE);
 		return;
 	}
 	paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
 	step_balls(game, events);
+	catch_capsules(game, events);
 	for (int r = 0; r < BRICK_ROWS; r++)
 		for (int c = 0; c < BRICK_COLS; c++)
 			if (!game->bricks[r][c].alive) {
 				game->bricks[r][c].alive = true;
 				game->bricks_left++;
 			}
+	// Keep every capsule slot falling, spread over the columns and heights.
+	for (int i = 0; i < MAX_CAPSULES; i++)
+		if (!game->capsules[i].active)
+			capsule_spawn(game, brick_center_x(i % BRICK_COLS), BRICK_TOP + (float)((i * 37) % 120));
 }
 
 static void step_play(Game* game, const GameInput* input, EventList* events)
@@ -160,22 +177,18 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 	paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
 	step_balls(game, events);
 
-	if (capsule_step(game)) {
-		events_push(events, EVENT_CAPSULE_CAUGHT, game->paddle.x, PADDLE_Y);
-		if (!game_spawn_multiball(game) && game->ball_count >= MAX_BALLS)
-			game->score += CAPSULE_CAP_POINTS;   // already at the ball cap
-	}
+	catch_capsules(game, events);
 
 	if (!game->settings.fast_start)
 		set_speed(game, speed_for_bricks(game->bricks_broken));
 
 	if (game->bricks_left == 0) {
 		game->ball_count = 0;
-		game->capsule.active = false;
+		capsules_clear(game);
 		enter_state(game, STATE_LEVEL_CLEAR);
 	} else if (game->ball_count == 0) {
 		// A life is lost only when the last ball is gone.
-		game->capsule.active = false;
+		capsules_clear(game);
 		game->lives--;
 		events_push(events, EVENT_LIFE_LOST, game->paddle.x, PADDLE_Y);
 		enter_state(game, STATE_LIFE_LOST);

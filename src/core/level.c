@@ -15,6 +15,7 @@ bool level_check(const Level* level, LevelError* error)
 	if (level == 0)
 		return set_error(error, -1, -1, "missing level");
 
+	int capsules = 0;
 	for (int row = 0; row < BRICK_ROWS; row++) {
 		const char* text = level->rows[row];
 		if (text == 0)
@@ -27,10 +28,14 @@ bool level_check(const Level* level, LevelError* error)
 			char c = text[col];
 			if (c != '.' && c != '#' && c != '*')
 				return set_error(error, row, col, "unknown symbol");
+			// Every capsule brick must be able to drop its capsule at the same time.
+			if (c == '*' && ++capsules > MAX_CAPSULES)
+				return set_error(error, row, col, "too many capsule bricks");
 		}
 		if (col < BRICK_COLS)
 			return set_error(error, row, col, "row too short");
 	}
+
 	return true;
 }
 

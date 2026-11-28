@@ -213,6 +213,12 @@ static void test_stress_scene(void)
 	}
 	CHECK(g.state == STATE_PLAY);
 	CHECK(always_full);
+	// Every capsule slot is kept falling.
+	int falling = 0;
+	for (int i = 0; i < MAX_CAPSULES; i++)
+		if (g.capsules[i].active)
+			falling++;
+	CHECK(falling == MAX_CAPSULES);
 	CHECK(always_three);
 	CHECK(broken > 100);
 	for (int i = 0; i < g.ball_count; i++) {

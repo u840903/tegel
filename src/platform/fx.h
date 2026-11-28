@@ -5,20 +5,26 @@
 #define TEGEL_FX_H
 
 #include "core/types.h"
+#include "platform/pd.h"
 
-// Create the trail sprites. Called once from kEventInit.
+// Create the effect bitmaps. Called once from kEventInit.
 void fx_init(void);
 
 // Once per frame, after game_step and before render_sync: advance the
 // effects, then start new ones from this frame's events.
 void fx_frame(const Game* game, const EventList* events);
 
-// Draw the particles onto the frame. Call right after the sprites are drawn.
+// Direct drawing, called by render.c's overlay after the sprites are drawn.
+// Draw one ball's trail and return `area` grown to cover it (the caller adds
+// the ball and marks the whole area dirty once).
+LCDRect fx_draw_trail(int ball, LCDRect area);
+// Draw the particles and mark each one dirty.
 void fx_draw_particles(void);
 
 // Queries for render.c.
 bool fx_brick_flashing(int row, int col);
-bool fx_paddle_squashed(void);
+// Squash animation frame 0..FX_SQUASH_FRAMES-1, or -1 when the paddle is not squashed.
+int fx_paddle_squash_frame(void);
 
 // Active particles, for the debug overlay.
 int fx_particle_count(void);

@@ -51,6 +51,13 @@ static void test_bad_levels_are_reported(void)
 	CHECK(err.row == 0);
 	CHECK(err.col == 16);
 
+	Level many = good_level();
+	many.rows[0] = "****************";
+	many.rows[1] = "*###############";
+	CHECK(!level_check(&many, &err));
+	CHECK(err.row == 1 && err.col == 0);
+	CHECK(strcmp(err.reason, "too many capsule bricks") == 0);
+
 	Level missing = good_level();
 	missing.rows[7] = 0;
 	CHECK(!level_check(&missing, &err));
@@ -71,8 +78,8 @@ static void test_level_load_counts_bricks(void)
 			if (g.bricks[r][c].drops_capsule) capsule++;
 		}
 	CHECK(alive == g.bricks_left);
-	CHECK(alive == 112);
-	CHECK(capsule == 3);
+	CHECK(alive == 70);
+	CHECK(capsule == 6);
 }
 
 void test_level(void)

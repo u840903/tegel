@@ -38,13 +38,21 @@ void ball_launch(Ball* ball, float paddle_x, float speed);
 // Make sure |vy| is at least MIN_VY_RATIO * speed, keeping the speed.
 void physics_enforce_min_vy(Ball* ball, float speed);
 
-// Split the highest ball into three: itself plus copies turned +20 and -20
-// degrees, as far as MAX_BALLS allows. False if no split happened (no balls,
-// or already at MAX_BALLS).
+// Split every ball into three: itself plus copies turned +20 and -20 degrees.
+// If MAX_BALLS cuts it short, the highest balls split first (smallest y; on a
+// tie, the lowest index). False if no split happened (no balls, or already at
+// MAX_BALLS).
 bool game_spawn_multiball(Game* game);
 
-// Move a falling capsule. Returns true on the frame the paddle catches it.
-bool capsule_step(Game* game);
+// Move the falling capsules. Returns how many the paddle caught this frame.
+int capsule_step(Game* game);
+
+// Start a capsule falling from (x, y) in the first free slot. False if every
+// slot is in use.
+bool capsule_spawn(Game* game, float x, float y);
+
+// Remove every falling capsule.
+void capsules_clear(Game* game);
 
 // True if two axis-aligned rectangles (centre and size) overlap.
 bool rects_overlap(float ax, float ay, float aw, float ah, float bx, float by, float bw, float bh);

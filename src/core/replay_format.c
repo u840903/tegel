@@ -62,10 +62,12 @@ uint32_t game_checksum(const Game* g)
 			h = mix(h, (uint32_t)g->bricks[r][c].alive | ((uint32_t)g->bricks[r][c].drops_capsule << 1));
 	h = mix(h, (uint32_t)g->bricks_left);
 	h = mix(h, (uint32_t)g->bricks_broken);
-	h = mix(h, g->capsule.active);
-	if (g->capsule.active) {
-		h = mix_float(h, g->capsule.x);
-		h = mix_float(h, g->capsule.y);
+	for (int i = 0; i < MAX_CAPSULES; i++) {
+		h = mix(h, g->capsules[i].active);
+		if (!g->capsules[i].active)
+			continue;
+		h = mix_float(h, g->capsules[i].x);
+		h = mix_float(h, g->capsules[i].y);
 	}
 	h = mix(h, (uint32_t)g->score);
 	h = mix(h, (uint32_t)g->high_score);

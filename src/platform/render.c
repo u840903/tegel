@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "core/physics.h"
+#include "platform/art.h"
 #include "platform/fx.h"
 #include "platform/pd.h"
 #include "platform/text.h"
@@ -10,7 +11,6 @@
 enum {
 	Z_BRICK = 5,
 	Z_PADDLE = 10,
-	Z_BALL = 20,
 	Z_SCOREBAR = 30,
 	Z_SCREEN = 40,
 };
@@ -18,13 +18,14 @@ enum {
 static LCDFont* font;
 
 static LCDSprite* paddle_sprite;
-static LCDSprite* ball_sprites[MAX_BALLS];
+// Balls are drawn straight onto the frame after the sprites (see draw_balls).
+static LCDBitmap* ball_bitmap;
 // All bricks live in one screen-sized bitmap shown by one opaque sprite.
 // A cell is redrawn only when it changes. (Design §14 fallback: 128 brick
 // sprites made every moving sprite's dirty area check all of them.)
 static LCDSprite* brick_layer_sprite;
 static LCDBitmap* brick_layer;
-static LCDSprite* capsule_sprite;
+static LCDBitmap* capsule_bitmap;   // capsules are drawn like the balls
 static LCDSprite* scorebar_sprite;
 static LCDSprite* screen_sprite;
 
@@ -32,17 +33,27 @@ static LCDBitmap* brick_bitmap;
 static LCDBitmap* capsule_brick_bitmap;
 static LCDBitmap* flash_brick_bitmap;
 static LCDBitmap* paddle_bitmap;
-static LCDBitmap* squashed_paddle_bitmap;
+static LCDBitmap* squashed_paddle_bitmap;     // placeholder squash, used without art
+static LCDBitmapTable* paddle_squash_table;    // the author's squash frames, NULL = placeholder
+// The author's full-screen art and pieces. NULL = placeholder.
+static LCDBitmap* title_bitmap;
+static LCDBitmap* gameover_bitmap;
+static LCDBitmap* win_bitmap;
+static LCDBitmap* scorebar_bitmap;
+static LCDBitmapTable* brick_table;          // frame 0 normal, 1 capsule brick
+static LCDBitmapTable* crank_prompt_table;   // 4 frames, shown while paused
+
+// Crank prompt animation while paused.
+enum { CRANK_FRAMES = 4, CRANK_FRAME_TICKS = 10, CRANK_SIZE = 64 };
+static int crank_frame;
+static int crank_ticks;
+
+// Where the text goes on the full-screen GameOver and Win art: centred below the picture.
+enum { ART_TEXT_CX = 200, ART_TEXT_Y = 150, ART_LINE_H = 18 };
 
 // Last values sent to each sprite, so sprites are only touched when something changed.
 static float last_paddle_x = -1.0f;
-static bool last_capsule_visible = false;
-static float last_capsule_y = -1.0f;
-static float last_capsule_x = -1.0f;
-static bool last_paddle_squashed = false;
-static float last_ball_x[MAX_BALLS];
-static float last_ball_y[MAX_BALLS];
-static bool last_ball_visible[MAX_BALLS];
+static LCDBitmap* last_paddle_image = NULL;
 static LCDBitmap* last_brick_image[BRICK_ROWS][BRICK_COLS];   // NULL = empty cell
 
 // What the score bar and the state screen currently show.
@@ -55,9 +66,12 @@ static bool screen_initialised = false;
 
 // ---- text helpers -----------------------------------------------------------
 
+// The playfield is black, so all game text is white.
 static void draw_text(const char* text, int x, int y)
 {
+	pd->graphics->setDrawMode(kDrawModeFillWhite);
 	pd->graphics->drawText(text, strlen(text), kASCIIEncoding, x, y);
+	pd->graphics->setDrawMode(kDrawModeCopy);
 }
 
 static int text_width(const char* text)
@@ -74,7 +88,7 @@ static void draw_text_centered(const char* text, int center_x, int y)
 
 static LCDBitmap* make_rect_bitmap(int w, int h)
 {
-	return pd->graphics->newBitmap(w, h, kColorBlack);
+	return pd->graphics->newBitmap(w, h, kColorWhite);
 }
 
 static LCDBitmap* make_ball_bitmap(void)
@@ -82,54 +96,56 @@ static LCDBitmap* make_ball_bitmap(void)
 	int size = (int)(BALL_R * 2.0f) + 1;
 	LCDBitmap* bitmap = pd->graphics->newBitmap(size, size, kColorClear);
 	pd->graphics->pushContext(bitmap);
-	pd->graphics->fillEllipse(0, 0, size, size, 0.0f, 360.0f, kColorBlack);
+	pd->graphics->fillEllipse(0, 0, size, size, 0.0f, 360.0f, kColorWhite);
 	pd->graphics->popContext();
 	return bitmap;
 }
 
-// A brick with a 1 px white gap on the right and bottom so neighbours stay apart.
+// Placeholder brick: white, with BRICK_GAP px left empty on the right and bottom.
 static LCDBitmap* make_brick_bitmap(bool capsule)
 {
-	int w = (int)BRICK_W;
-	int h = (int)BRICK_H;
-	LCDBitmap* bitmap = pd->graphics->newBitmap(w, h, kColorClear);
+	int w = (int)BRICK_W - BRICK_GAP + 1;   // drawRect/fillRect sizes below subtract 1
+	int h = (int)BRICK_H - BRICK_GAP + 1;
+	LCDBitmap* bitmap = pd->graphics->newBitmap((int)BRICK_W, (int)BRICK_H, kColorClear);
 	pd->graphics->pushContext(bitmap);
 	if (capsule) {
-		pd->graphics->drawRect(0, 0, w - 1, h - 1, kColorBlack);
-		pd->graphics->fillRect(w / 2 - 3, h / 2 - 2, 5, 3, kColorBlack);
+		pd->graphics->drawRect(0, 0, w - 1, h - 1, kColorWhite);
+		pd->graphics->fillRect(w / 2 - 3, h / 2 - 2, 5, 3, kColorWhite);
 	} else {
-		pd->graphics->fillRect(0, 0, w - 1, h - 1, kColorBlack);
+		pd->graphics->fillRect(0, 0, w - 1, h - 1, kColorWhite);
 	}
 	pd->graphics->popContext();
 	return bitmap;
 }
 
-// A broken brick's flash: the brick inverted (white) inside a black frame.
+// A broken brick's flash: an empty white frame the size of the brick.
 static LCDBitmap* make_flash_bitmap(void)
 {
 	int w = (int)BRICK_W;
 	int h = (int)BRICK_H;
 	LCDBitmap* bitmap = pd->graphics->newBitmap(w, h, kColorClear);
 	pd->graphics->pushContext(bitmap);
-	pd->graphics->drawRect(0, 0, w - 1, h - 1, kColorBlack);
+	pd->graphics->drawRect(0, 0, w - BRICK_GAP, h - BRICK_GAP, kColorWhite);
 	pd->graphics->popContext();
 	return bitmap;
 }
 
-// Placeholder capsule: a rounded black pill with a white dot.
+// Placeholder capsule: a rounded white pill with a black dot.
 static LCDBitmap* make_capsule_bitmap(void)
 {
 	int w = (int)CAPSULE_W;
 	int h = (int)CAPSULE_H;
 	LCDBitmap* bitmap = pd->graphics->newBitmap(w, h, kColorClear);
 	pd->graphics->pushContext(bitmap);
-	pd->graphics->fillRoundRect(0, 0, w, h, h / 2, kColorBlack);
-	pd->graphics->fillRect(w / 2 - 1, h / 2 - 1, 2, 2, kColorWhite);
+	pd->graphics->fillRoundRect(0, 0, w, h, h / 2, kColorWhite);
+	pd->graphics->fillRect(w / 2 - 1, h / 2 - 1, 2, 2, kColorBlack);
 	pd->graphics->popContext();
 	return bitmap;
 }
 
 // ---- score bar --------------------------------------------------------------
+
+enum { LIFE_SIZE = 5, LIFE_STEP = 8, MAX_LIFE_SQUARES = 10 };
 
 static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 {
@@ -140,14 +156,28 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 	int y = (int)bounds.y;
 	char buf[13];
 
-	draw_text("Score", x + 4, y);
-	draw_text(text_int(shown_score, buf), x + 56, y);
-	draw_text("Lives", x + 140, y);
-	draw_text(text_int(shown_lives, buf), x + 188, y);
-	draw_text("Best", x + 230, y);
-	draw_text(text_int(shown_high, buf), x + 272, y);
+	if (scorebar_bitmap != NULL)
+		pd->graphics->drawBitmap(scorebar_bitmap, x, y, kBitmapUnflipped);
+	// Score on the left, one small square per life in the middle, best on the right.
+	int font_h = pd->graphics->getFontHeight(font);
+	int ty = y + ((int)SCOREBAR_H - 1 - font_h) / 2;
+	draw_text(text_int(shown_score, buf), x + 8, ty);
 
-	pd->graphics->fillRect(x, y + (int)SCOREBAR_H - 1, (int)SCREEN_W, 1, kColorBlack);
+	int lives = shown_lives;
+	if (lives < 0) lives = 0;
+	if (lives > MAX_LIFE_SQUARES) lives = MAX_LIFE_SQUARES;
+	int lx = x + (int)SCREEN_W / 2 - (lives * LIFE_STEP - (LIFE_STEP - LIFE_SIZE)) / 2;
+	int ly = ty + (font_h - LIFE_SIZE) / 2;
+	for (int i = 0; i < lives; i++)
+		pd->graphics->fillRect(lx + i * LIFE_STEP, ly, LIFE_SIZE, LIFE_SIZE, kColorWhite);
+
+	char best[24] = "";
+	text_append(best, (int)sizeof(best), "BEST ");
+	text_append_int(best, (int)sizeof(best), shown_high);
+	draw_text(best, x + (int)SCREEN_W - 8 - text_width(best), ty);
+
+	if (scorebar_bitmap == NULL)
+		pd->graphics->fillRect(x, y + (int)SCOREBAR_H - 1, (int)SCREEN_W, 1, kColorWhite);
 }
 
 // ---- state screens ----------------------------------------------------------
@@ -157,21 +187,71 @@ static bool state_has_screen(GameState state)
 	return state != STATE_SERVE && state != STATE_PLAY;
 }
 
-// A white box with a border and up to three centred lines.
+// Every message box (Paused, Ball lost, Level clear, and GameOver/Win without
+// art) uses this one rectangle. Balls and capsules are hidden where it is.
+enum { BOX_W = 260, BOX_H = 84 };
+#define BOX_X (((int)SCREEN_W - BOX_W) / 2)
+#define BOX_Y (((int)SCREEN_H - BOX_H) / 2 + 8)
+
+// A black box with a thin white border, empty inside.
+static void draw_box_frame(void)
+{
+	pd->graphics->fillRect(BOX_X, BOX_Y, BOX_W, BOX_H, kColorBlack);
+	pd->graphics->drawRect(BOX_X, BOX_Y, BOX_W, BOX_H, kColorWhite);
+}
+
+// The message box with up to three centred lines.
 static void draw_box(const char* line1, const char* line2, const char* line3)
 {
-	int w = 240;
-	int h = 76;
-	int x = ((int)SCREEN_W - w) / 2;
-	int y = ((int)SCREEN_H - h) / 2 + 8;
 	int cx = (int)SCREEN_W / 2;
+	draw_box_frame();
+	if (line1) draw_text_centered(line1, cx, BOX_Y + 16);
+	if (line2) draw_text_centered(line2, cx, BOX_Y + 38);
+	if (line3) draw_text_centered(line3, cx, BOX_Y + 60);
+}
 
-	pd->graphics->fillRect(x, y, w, h, kColorWhite);
-	pd->graphics->drawRect(x, y, w, h, kColorBlack);
-	pd->graphics->drawRect(x + 2, y + 2, w - 4, h - 4, kColorBlack);
-	if (line1) draw_text_centered(line1, cx, y + 8);
-	if (line2) draw_text_centered(line2, cx, y + 30);
-	if (line3) draw_text_centered(line3, cx, y + 52);
+// The screen area the crank animation covers, for redrawing just that part.
+static LCDRect crank_rect(void)
+{
+	int x = BOX_X + 10;
+	int y = BOX_Y + (BOX_H - CRANK_SIZE) / 2;
+	LCDRect r = { x, x + CRANK_SIZE, y, y + CRANK_SIZE };
+	return r;
+}
+
+// Paused: the crank animation on the left of the box, the text on the right.
+static void draw_pause(void)
+{
+	if (crank_prompt_table == NULL) {
+		draw_box("PAUSED", "UNDOCK THE CRANK", "TO CONTINUE");
+		return;
+	}
+	LCDRect crank = crank_rect();
+	int text_cx = crank.right + (BOX_X + BOX_W - crank.right) / 2;
+
+	draw_box_frame();
+	pd->graphics->drawBitmap(pd->graphics->getTableBitmap(crank_prompt_table, crank_frame),
+	                         crank.left, crank.top, kBitmapUnflipped);
+	draw_text_centered("PAUSED", text_cx, BOX_Y + 22);
+	draw_text_centered("UNDOCK THE CRANK", text_cx, BOX_Y + 40);
+	draw_text_centered("TO CONTINUE", text_cx, BOX_Y + 54);
+}
+
+
+// GameOver or Win on the author's full-screen art.
+// GameOver or Win: the full-screen art with the text below it, or the message
+// box when the art is missing.
+static void draw_end(LCDBitmap* art, const char* headline, const char* score_line)
+{
+	const char* line2 = shown_new_high ? "NEW HIGH SCORE" : score_line;
+	if (art == NULL) {
+		draw_box(headline, line2, "PRESS A");
+		return;
+	}
+	pd->graphics->drawBitmap(art, 0, 0, kBitmapUnflipped);
+	draw_text_centered(headline, ART_TEXT_CX, ART_TEXT_Y);
+	draw_text_centered(line2, ART_TEXT_CX, ART_TEXT_Y + ART_LINE_H);
+	draw_text_centered("PRESS A", ART_TEXT_CX, ART_TEXT_Y + 2 * ART_LINE_H);
 }
 
 static void draw_screen(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
@@ -182,35 +262,44 @@ static void draw_screen(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 
 	char buf[13];
 	char score_line[24];
-	strcpy(score_line, "Score ");
+	strcpy(score_line, "SCORE ");
 	strcat(score_line, text_int(shown_score, buf));
 
 	switch (shown_state) {
 	case STATE_TITLE: {
 		int cx = (int)SCREEN_W / 2;
 		char best_line[24];
-		strcpy(best_line, "Best ");
+		strcpy(best_line, "BEST ");
 		strcat(best_line, text_int(shown_high, buf));
-		pd->graphics->fillRect(0, 0, (int)SCREEN_W, (int)SCREEN_H, kColorWhite);
+		if (title_bitmap != NULL) {
+			// The art is black on the left: white text there, above and below the comet.
+			int left_cx = 140;
+			pd->graphics->drawBitmap(title_bitmap, 0, 0, kBitmapUnflipped);
+			draw_text_centered("T E G E L", left_cx, 36);
+			draw_text_centered("PRESS A TO START", left_cx, 176);
+			draw_text_centered(best_line, left_cx, 202);
+			break;
+		}
+		pd->graphics->fillRect(0, 0, (int)SCREEN_W, (int)SCREEN_H, kColorBlack);
 		draw_text_centered("T E G E L", cx, 70);
-		draw_text_centered("Press A to start", cx, 130);
+		draw_text_centered("PRESS A TO START", cx, 130);
 		draw_text_centered(best_line, cx, 170);
 		break;
 	}
 	case STATE_PAUSED:
-		draw_box("Paused", "Undock the crank", "to continue");
+		draw_pause();
 		break;
 	case STATE_LIFE_LOST:
-		draw_box("Ball lost", NULL, NULL);
+		draw_box("BALL LOST", NULL, NULL);
 		break;
 	case STATE_LEVEL_CLEAR:
-		draw_box("Level clear!", NULL, NULL);
+		draw_box("LEVEL CLEAR", NULL, NULL);
 		break;
 	case STATE_GAME_OVER:
-		draw_box("Game over", shown_new_high ? "New high score!" : score_line, "Press A");
+		draw_end(gameover_bitmap, "GAME OVER", score_line);
 		break;
 	case STATE_WIN:
-		draw_box("You win!", shown_new_high ? "New high score!" : score_line, "Press A");
+		draw_end(win_bitmap, "YOU WIN", score_line);
 		break;
 	default:
 		break;
@@ -243,26 +332,31 @@ void render_init(LCDFont* game_font)
 {
 	font = game_font;
 
-	// Dirty areas in the sprite system are cleared to white.
-	pd->graphics->setBackgroundColor(kColorWhite);
+	// The playfield is black: dirty areas in the sprite system are cleared to black.
+	pd->graphics->setBackgroundColor(kColorBlack);
 
-	paddle_bitmap = make_rect_bitmap((int)PADDLE_W, (int)PADDLE_H);
+	paddle_bitmap = art_load("images/paddle");
+	if (paddle_bitmap == NULL)
+		paddle_bitmap = make_rect_bitmap((int)PADDLE_W, (int)PADDLE_H);
 	squashed_paddle_bitmap = make_rect_bitmap(FX_SQUASH_W, FX_SQUASH_H);
+	paddle_squash_table = art_load_table("images/paddle-squash", FX_SQUASH_FRAMES);
 	paddle_sprite = make_sprite(paddle_bitmap, Z_PADDLE);
+	last_paddle_image = paddle_bitmap;
 
-	LCDBitmap* ball_bitmap = make_ball_bitmap();
-	for (int i = 0; i < MAX_BALLS; i++) {
-		ball_sprites[i] = make_sprite(ball_bitmap, Z_BALL);
-		pd->sprite->setVisible(ball_sprites[i], 0);
-		last_ball_visible[i] = false;
-		last_ball_x[i] = -1.0f;
-		last_ball_y[i] = -1.0f;
+	ball_bitmap = art_load("images/ball");
+	if (ball_bitmap == NULL)
+		ball_bitmap = make_ball_bitmap();
+
+	brick_table = art_load_table("images/brick", 2);
+	if (brick_table != NULL) {
+		brick_bitmap = pd->graphics->getTableBitmap(brick_table, 0);
+		capsule_brick_bitmap = pd->graphics->getTableBitmap(brick_table, 1);
+	} else {
+		brick_bitmap = make_brick_bitmap(false);
+		capsule_brick_bitmap = make_brick_bitmap(true);
 	}
-
-	brick_bitmap = make_brick_bitmap(false);
-	capsule_brick_bitmap = make_brick_bitmap(true);
 	flash_brick_bitmap = make_flash_bitmap();
-	brick_layer = pd->graphics->newBitmap((int)SCREEN_W, (int)SCREEN_H, kColorWhite);
+	brick_layer = pd->graphics->newBitmap((int)SCREEN_W, (int)SCREEN_H, kColorBlack);
 	brick_layer_sprite = make_sprite(brick_layer, Z_BRICK);
 	pd->sprite->moveTo(brick_layer_sprite, SCREEN_W / 2.0f, SCREEN_H / 2.0f);
 	pd->sprite->setOpaque(brick_layer_sprite, 1);
@@ -270,8 +364,15 @@ void render_init(LCDFont* game_font)
 		for (int col = 0; col < BRICK_COLS; col++)
 			last_brick_image[row][col] = NULL;
 
-	capsule_sprite = make_sprite(make_capsule_bitmap(), Z_BALL);
-	pd->sprite->setVisible(capsule_sprite, 0);
+	capsule_bitmap = art_load("images/capsule");
+	if (capsule_bitmap == NULL)
+		capsule_bitmap = make_capsule_bitmap();
+
+	title_bitmap = art_load("images/title");
+	gameover_bitmap = art_load("images/gameover");
+	win_bitmap = art_load("images/win");
+	scorebar_bitmap = art_load("images/scorebar");
+	crank_prompt_table = art_load_table("images/crank-prompt", CRANK_FRAMES);
 
 	scorebar_sprite = make_draw_sprite(SCREEN_W, SCOREBAR_H, draw_scorebar, Z_SCOREBAR);
 	screen_sprite = make_draw_sprite(SCREEN_W, SCREEN_H, draw_screen, Z_SCREEN);
@@ -297,7 +398,7 @@ static void sync_bricks(const Game* game)
 			}
 			int x = (int)BRICK_SIDE + col * (int)BRICK_W;
 			int y = (int)BRICK_TOP + row * (int)BRICK_H;
-			pd->graphics->fillRect(x, y, (int)BRICK_W, (int)BRICK_H, kColorWhite);
+			pd->graphics->fillRect(x, y, (int)BRICK_W, (int)BRICK_H, kColorBlack);
 			if (image != NULL)
 				pd->graphics->drawBitmap(image, x, y, kBitmapUnflipped);
 			LCDRect dirty = { x, x + (int)BRICK_W, y, y + (int)BRICK_H };
@@ -311,50 +412,64 @@ static void sync_bricks(const Game* game)
 
 static void sync_paddle(const Game* game)
 {
-	bool squashed = fx_paddle_squashed();
-	if (squashed != last_paddle_squashed) {
-		pd->sprite->setImage(paddle_sprite, squashed ? squashed_paddle_bitmap : paddle_bitmap,
-		                     kBitmapUnflipped);
-		last_paddle_squashed = squashed;
+	int frame = fx_paddle_squash_frame();
+	LCDBitmap* image = paddle_bitmap;
+	if (frame >= 0)
+		image = paddle_squash_table != NULL ? pd->graphics->getTableBitmap(paddle_squash_table, frame)
+		                                    : squashed_paddle_bitmap;
+	if (image != last_paddle_image) {
+		pd->sprite->setImage(paddle_sprite, image, kBitmapUnflipped);
+		last_paddle_image = image;
 		last_paddle_x = -1.0f;   // force a move so the new size is placed
 	}
 	if (game->paddle.x != last_paddle_x) {
-		// The squashed paddle keeps its bottom edge in place.
-		float y = squashed ? PADDLE_Y + PADDLE_H / 2.0f - FX_SQUASH_H / 2.0f : PADDLE_Y;
+		// The placeholder squash is thinner and keeps its bottom edge in place.
+		// (The art's squash frames are full-size and draw the press themselves.)
+		float y = image == squashed_paddle_bitmap ? PADDLE_Y + PADDLE_H / 2.0f - FX_SQUASH_H / 2.0f
+		                                          : PADDLE_Y;
 		pd->sprite->moveTo(paddle_sprite, game->paddle.x, y);
 		last_paddle_x = game->paddle.x;
 	}
+}
+
+// The overlay: everything that moves is drawn straight onto the frame after
+// the sprites, and its area is marked dirty so the sprite system repaints it
+// next frame. One rect covers a ball and its trail. Sprites cost far more on
+// the device (see the design, §10). The overlay shows only while no message
+// box or full-screen art is up.
+static void render_overlay(const Game* game)
+{
+	if (state_has_screen(game->state))
+		return;
+
+	for (int i = 0; i < MAX_CAPSULES; i++) {
+		const Capsule* c = &game->capsules[i];
+		if (!c->active)
+			continue;
+		int x = (int)(c->x - CAPSULE_W / 2.0f);
+		int y = (int)(c->y - CAPSULE_H / 2.0f);
+		pd->graphics->drawBitmap(capsule_bitmap, x, y, kBitmapUnflipped);
+		LCDRect dirty = { x, x + (int)CAPSULE_W, y, y + (int)CAPSULE_H };
+		pd->sprite->addDirtyRect(dirty);
+	}
+
+	int size = (int)(BALL_R * 2.0f) + 1;
+	for (int i = 0; i < game->ball_count; i++) {
+		int x = (int)game->balls[i].x - (int)BALL_R;
+		int y = (int)game->balls[i].y - (int)BALL_R;
+		LCDRect area = fx_draw_trail(i, (LCDRect){ x, x + size, y, y + size });
+		pd->graphics->drawBitmap(ball_bitmap, x, y, kBitmapUnflipped);
+		pd->sprite->addDirtyRect(area);
+	}
+
+	fx_draw_particles();
 }
 
 void render_sync(const Game* game)
 {
 	sync_paddle(game);
 
-	for (int i = 0; i < MAX_BALLS; i++) {
-		bool visible = i < game->ball_count;
-		if (visible != last_ball_visible[i]) {
-			pd->sprite->setVisible(ball_sprites[i], visible ? 1 : 0);
-			last_ball_visible[i] = visible;
-		}
-		if (visible && (game->balls[i].x != last_ball_x[i] || game->balls[i].y != last_ball_y[i])) {
-			pd->sprite->moveTo(ball_sprites[i], game->balls[i].x, game->balls[i].y);
-			last_ball_x[i] = game->balls[i].x;
-			last_ball_y[i] = game->balls[i].y;
-		}
-	}
-
 	sync_bricks(game);
-
-	bool capsule = game->capsule.active;
-	if (capsule != last_capsule_visible) {
-		pd->sprite->setVisible(capsule_sprite, capsule ? 1 : 0);
-		last_capsule_visible = capsule;
-	}
-	if (capsule && (game->capsule.y != last_capsule_y || game->capsule.x != last_capsule_x)) {
-		pd->sprite->moveTo(capsule_sprite, game->capsule.x, game->capsule.y);
-		last_capsule_y = game->capsule.y;
-		last_capsule_x = game->capsule.x;
-	}
 
 	if (game->score != shown_score || game->lives != shown_lives || game->high_score != shown_high) {
 		shown_score = game->score;
@@ -373,5 +488,18 @@ void render_sync(const Game* game)
 		pd->sprite->markDirty(screen_sprite);
 	}
 
+	// Turn the crank prompt while paused; redraw only the crank's square.
+	if (game->state == STATE_PAUSED && crank_prompt_table != NULL) {
+		if (++crank_ticks >= CRANK_FRAME_TICKS) {
+			crank_ticks = 0;
+			crank_frame = (crank_frame + 1) % CRANK_FRAMES;
+			pd->sprite->addDirtyRect(crank_rect());
+		}
+	} else {
+		crank_ticks = 0;
+		crank_frame = 0;
+	}
+
 	pd->sprite->updateAndDrawSprites();
+	render_overlay(game);
 }

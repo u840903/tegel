@@ -14,6 +14,7 @@
 #define BRICK_ROWS          8
 #define BRICK_W             24.0f
 #define BRICK_H             10.0f
+#define BRICK_GAP           2     // empty px on the right and bottom of each brick cell (drawing only)
 #define BRICK_TOP           32.0f   // top edge of the first row
 #define BRICK_SIDE          8.0f    // left and right margin
 
@@ -73,8 +74,9 @@
 #define FX_INVERT_FRAMES      2     // whole screen inverted on a lost life
 
 // Pool sizes
-#define MAX_BALLS           3
+#define MAX_BALLS           9     // every ball splits in 3: 1 -> 3 -> 9
+#define MAX_CAPSULES        16    // falling at once; a level may hold at most this many '*' bricks
 #define MAX_PARTICLES       64
-#define MAX_EVENTS          32
+#define MAX_EVENTS          96    // 9 balls can break dozens of bricks in one frame
 
 #endif

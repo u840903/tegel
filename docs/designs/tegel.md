@@ -203,9 +203,9 @@ If a frame runs late, the game slows for that moment. Nothing is skipped.
 
 | Item | Storage | Limit |
 |---|---|---|
-| Balls | `Ball balls[MAX_BALLS]` + count | 3 |
+| Balls | `Ball balls[MAX_BALLS]` + count | 3 (as built after M5: 9) |
 | Bricks | grid `[BRICK_ROWS][BRICK_COLS]` | 128 (8 × 16) |
-| Capsule | one, with an active flag | 1 falling at a time |
+| Capsule | one, with an active flag | 1 falling at a time (as built after M5: `capsules[MAX_CAPSULES]` slots, 16; a level may hold at most 16 `*` bricks) |
 | Events per frame | fixed list + count | 32; extras dropped and counted |
 | Particles (platform, `fx.c`) | fixed pool, reused oldest-first | 64 |
 | Sprites (platform) | created at init, hidden when unused | 209 in total: 128 bricks, 64 particles, 3 balls, 9 trail positions, paddle, capsule, score bar, state screen, debug overlay |
@@ -283,6 +283,12 @@ Serve or Play ─crank docked─► Paused ─crank undocked─► back to the s
 *   Balls don't collide with each other. A life is lost only when the last ball is gone (decision D8 in concepts_brief.md).
 *   The capsule is removed on life lost and on level clear.
 
+**As built (after M5, 2026-11-28, the author's request):**
+
+*   Catching a capsule splits **every** ball into three. `MAX_BALLS` is 9 (1 → 3 → 9). If the cap cuts a split short, the highest balls split first. At 9 balls a catch gives 100 points.
+*   **Any number of capsules can fall at once.** Every `*` brick drops its capsule. There are `MAX_CAPSULES` (16) slots, and `level_check` rejects a level with more than 16 `*` bricks, so a free slot always exists. Several catches on one frame each count.
+*   Level 1 was rebuilt to be easier and to get the ball on top early: two open shafts (columns 2 and 13), an empty top row, 4 capsule bricks along the top and 2 in the lowest row. 70 bricks, 6 capsule bricks.
+
 ### 9. Levels
 
 *   Each level is a `const` struct in `src/levels/level_NN.c`: a name and `BRICK_ROWS` strings of `BRICK_COLS` characters.
@@ -320,6 +326,8 @@ Serve or Play ─crank docked─► Paused ─crank undocked─► back to the s
 | Title, GameOver, Win, Paused crank prompt | Art only |
 
 **As built (M4):** the 128 brick sprites and 64 particle sprites dropped every frame on the device in the stress scene. The §14 fallback is in use: all bricks are one cached screen-sized bitmap on one opaque sprite, and a cell is redrawn only when it changes. Particles are drawn directly after the sprites, and their area is marked dirty with `addDirtyRect`. With that, stress with all effects runs at 0 dropped frames, longest 20.8 ms.
+
+**As built (after M5):** with 9 balls, the 9 ball sprites and 27 trail sprites dropped 350 of ~500 frames on the device (longest 37.8 ms). Balls, trail dots and capsules are now drawn directly after the sprites, like the particles, with `addDirtyRect`. Stress with 9 balls: 0 dropped, longest 21 ms. **Rule for new moving objects: draw them directly, do not add sprites.** The sprites left are the paddle, the brick layer, the score bar and the state screen. All direct drawing goes through one function, `render_overlay` in `render.c`: capsules, then each ball with its trail (one dirty rect per ball and trail), then particles. The overlay is drawn only in Serve and Play, so while a message box or full-screen art is up (including Paused) the balls, capsules, trails and particles are hidden. Stress keeps all 16 capsule slots falling, so it covers the busiest case.
 
 ### 11. High score saving
 
@@ -1036,6 +1044,16 @@ Then comes a git commit.
     *   Load the art with `loadBitmap` and `loadBitmapTable`, using the path without suffix or extension (for example `"images/brick"`). If a file is missing, keep the placeholder and log it.
     *   `pdxinfo` gets `imagePath=images/launcher`.
 *   **Why**: the art drops in without touching game logic.
+
+**As built (M6 in progress, 2026-11-28):**
+
+*   **Style:** minimal and flat, after the author's reference (Rymdkapsel). One tone per shape: solid white, or "grey" as an even 50% checkerboard. No texture or shading. The playfield is **black**, so all game art and text is white on black.
+*   **The title** (`title.png`) is the author's illustration (`art/title-playdate.png`), the one exception to the flat style. Its source picture is `art/title-source.png`.
+*   **Everything else is generated** by `tools/make_art.py` (needs Pillow): bricks (flat grey 22×8 with a 2 px gap; the capsule brick is solid white), the round ball, the rounded paddle and its squash frames, the capsule, the particles, the crank prompt, a plain score bar, the GameOver and Win screens, and the launcher images. Rerun it after changing it. `tools/art_1bit.py` converts any picture to 1 bit; `tools/art_clear_border.py` makes the black border of a 1-bit export transparent.
+*   **Font:** X-Men (8×8, capitals and digits only, public domain) from idleberg/playdate-arcade-fonts, in `Source/fonts/`. All game text is in capitals with no punctuation. The debug overlay keeps its own font.
+*   **Score bar:** score on the left, one small square per life in the middle, "BEST n" on the right.
+*   **GameOver and Win** are full-screen art with the text centred below the picture. **Paused** shows the crank animation inside the message box.
+*   Loading is in `src/platform/art.c`: a missing file is logged and the placeholder stays.
 
 **M6 exam (version 1 done).**
 

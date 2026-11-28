@@ -13,7 +13,10 @@
 PlaydateAPI* pd = NULL;
 
 static LCDFont* font = NULL;
-static const char* const FONT_PATH = "/System/Fonts/Asheville-Sans-14-Bold.pft";
+// Game font: X-Men from idleberg/playdate-arcade-fonts (public domain, CC0).
+// 8x8 pixels, capitals A-Z, digits and space only: all game text is in capitals.
+static const char* const FONT_PATH = "fonts/X-Men";
+static const char* const FALLBACK_FONT_PATH = "/System/Fonts/Asheville-Sans-14-Bold.pft";
 
 static Game game;
 static Settings menu_settings;
@@ -35,8 +38,13 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 
 		const char* err = NULL;
 		font = pd->graphics->loadFont(FONT_PATH, &err);
+		if (font == NULL) {
+			pd->system->logToConsole("font: %s not loaded (%s), using system font", FONT_PATH,
+			                         err != NULL ? err : "unknown");
+			font = pd->graphics->loadFont(FALLBACK_FONT_PATH, &err);
+		}
 		if (font == NULL)
-			pd->system->error("Couldn't load font %s: %s", FONT_PATH, err);
+			pd->system->error("Couldn't load font %s: %s", FALLBACK_FONT_PATH, err);
 		pd->graphics->setFont(font);
 
 		input_init();
@@ -99,7 +107,6 @@ static int update(void* userdata)
 
 	fx_frame(&game, &events);
 	render_sync(&game);
-	fx_draw_particles();
 	pd->system->drawFPS(380, 0);
 	debug_frame_end(&game, &input);
 

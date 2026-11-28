@@ -60,8 +60,9 @@ static void print_state(const Game* g, uint32_t frame)
 	for (int i = 0; i < g->ball_count; i++)
 		printf("ball %d: x %.3f y %.3f vx %.4f vy %.4f\n", i, (double)g->balls[i].x,
 		       (double)g->balls[i].y, (double)g->balls[i].vx, (double)g->balls[i].vy);
-	if (g->capsule.active)
-		printf("capsule at x %.1f y %.1f\n", (double)g->capsule.x, (double)g->capsule.y);
+	for (int i = 0; i < MAX_CAPSULES; i++)
+		if (g->capsules[i].active)
+			printf("capsule at x %.1f y %.1f\n", (double)g->capsules[i].x, (double)g->capsules[i].y);
 	printf("bricks left %d, broken %d\n", g->bricks_left, g->bricks_broken);
 	for (int r = 0; r < BRICK_ROWS; r++) {
 		printf("  ");

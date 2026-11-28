@@ -88,7 +88,7 @@ typedef struct {
 	Brick bricks[BRICK_ROWS][BRICK_COLS];
 	int bricks_left;
 	int bricks_broken;
-	Capsule capsule;
+	Capsule capsules[MAX_CAPSULES];   // slots; any number may fall at once
 
 	int score;
 	int high_score;

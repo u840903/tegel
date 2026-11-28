@@ -1,11 +1,8 @@
 #include "platform/fx.h"
 
 #include "core/physics.h"
+#include "platform/art.h"
 #include "platform/pd.h"
-
-enum {
-	Z_TRAIL = 15,      // between the paddle (10) and the balls (20)
-};
 
 // ---- random numbers (effects only; the core never uses these) ---------------
 
@@ -38,6 +35,8 @@ typedef struct {
 } Particle;
 
 static Particle particles[MAX_PARTICLES];
+static LCDBitmap* particle_chips[3];      // the particle art frames; NULL = plain squares
+enum { PARTICLE_FRAMES = 3, PARTICLE_ART_SIZE = 4 };
 static int next_particle;          // reuse the oldest slot when the pool is full
 
 static uint8_t brick_flash[BRICK_ROWS][BRICK_COLS];
@@ -48,13 +47,15 @@ static int invert_timer;
 static bool inverted;
 
 // Trail: each ball's recent positions, newest first. Entry 0 is where the
-// ball is now, so the trail sprites show entries 1..FX_TRAIL_LEN.
+// ball is now, so the trail shows entries 1..FX_TRAIL_LEN. The dots are drawn
+// straight onto the frame like the particles (36 trail and ball sprites
+// dropped most frames on the device with 9 balls).
 #define TRAIL_HISTORY (FX_TRAIL_LEN + 1)
 static float trail_x[MAX_BALLS][TRAIL_HISTORY];
 static float trail_y[MAX_BALLS][TRAIL_HISTORY];
 static int trail_count[MAX_BALLS];
-static LCDSprite* trail_sprites[MAX_BALLS][FX_TRAIL_LEN];
-static bool trail_visible[MAX_BALLS][FX_TRAIL_LEN];
+static const int TRAIL_SIZES[FX_TRAIL_LEN] = { 5, 4, 3 };   // older positions are smaller
+static LCDBitmap* trail_dots[FX_TRAIL_LEN];
 
 // ---- bitmaps ----------------------------------------------------------------
 
@@ -68,29 +69,21 @@ static LCDBitmap* make_dot(int size, LCDColor color)
 {
 	LCDBitmap* bitmap = pd->graphics->newBitmap(size, size, kColorClear);
 	pd->graphics->pushContext(bitmap);
-	pd->graphics->fillEllipse(0, 0, size, size, 0.0f, 360.0f, color);
+	pd->graphics->fillEllipse(0, 0, size, size, 0.0f, 360.0f, color);   // round, to match the ball
 	pd->graphics->popContext();
 	return bitmap;
 }
 
 void fx_init(void)
 {
+	LCDBitmapTable* chips = art_load_table("images/particle", PARTICLE_FRAMES);
+	for (int i = 0; i < PARTICLE_FRAMES; i++)
+		particle_chips[i] = chips != NULL ? pd->graphics->getTableBitmap(chips, i) : NULL;
 	for (int i = 0; i < MAX_PARTICLES; i++)
 		particles[i].size = (i % 2) ? 3 : 2;
 
-	// Older trail positions are smaller.
-	static const int SIZES[FX_TRAIL_LEN] = { 5, 4, 3 };
-	for (int t = 0; t < FX_TRAIL_LEN; t++) {
-		LCDBitmap* dot = make_dot(SIZES[t], (LCDColor)GREY);
-		for (int b = 0; b < MAX_BALLS; b++) {
-			LCDSprite* s = pd->sprite->newSprite();
-			pd->sprite->setImage(s, dot, kBitmapUnflipped);
-			pd->sprite->setZIndex(s, Z_TRAIL);
-			pd->sprite->setVisible(s, 0);
-			pd->sprite->addSprite(s);
-			trail_sprites[b][t] = s;
-		}
-	}
+	for (int t = 0; t < FX_TRAIL_LEN; t++)
+		trail_dots[t] = make_dot(TRAIL_SIZES[t], (LCDColor)GREY);
 }
 
 // ---- particles --------------------------------------------------------------
@@ -147,8 +140,15 @@ void fx_draw_particles(void)
 			continue;
 		int x = (int)p->x;
 		int y = (int)p->y;
-		pd->graphics->fillRect(x, y, p->size, p->size, kColorBlack);
-		LCDRect dirty = { x, x + p->size, y, y + p->size };
+		int size = p->size;
+		LCDBitmap* chip = particle_chips[i % PARTICLE_FRAMES];
+		if (chip != NULL) {
+			size = PARTICLE_ART_SIZE;
+			pd->graphics->drawBitmap(chip, x, y, kBitmapUnflipped);
+		} else {
+			pd->graphics->fillRect(x, y, size, size, kColorWhite);
+		}
+		LCDRect dirty = { x, x + size, y, y + size };
 		pd->sprite->addDirtyRect(dirty);
 	}
 }
@@ -187,17 +187,22 @@ static void update_trail(const Game* game)
 			if (trail_count[b] < TRAIL_HISTORY)
 				trail_count[b]++;
 		}
-
-		for (int t = 0; t < FX_TRAIL_LEN; t++) {
-			bool visible = t + 1 < trail_count[b];
-			if (visible != trail_visible[b][t]) {
-				pd->sprite->setVisible(trail_sprites[b][t], visible ? 1 : 0);
-				trail_visible[b][t] = visible;
-			}
-			if (visible)
-				pd->sprite->moveTo(trail_sprites[b][t], trail_x[b][t + 1], trail_y[b][t + 1]);
-		}
 	}
+}
+
+LCDRect fx_draw_trail(int ball, LCDRect area)
+{
+	for (int t = 0; t + 1 < trail_count[ball] && t < FX_TRAIL_LEN; t++) {
+		int size = TRAIL_SIZES[t];
+		int x = (int)trail_x[ball][t + 1] - size / 2;
+		int y = (int)trail_y[ball][t + 1] - size / 2;
+		pd->graphics->drawBitmap(trail_dots[t], x, y, kBitmapUnflipped);
+		if (x < area.left) area.left = x;
+		if (x + size > area.right) area.right = x + size;
+		if (y < area.top) area.top = y;
+		if (y + size > area.bottom) area.bottom = y + size;
+	}
+	return area;
 }
 
 // ---- frame ------------------------------------------------------------------
@@ -277,7 +282,7 @@ void fx_frame(const Game* game, const EventList* events)
 		inverted = false;
 	}
 
-	// 4. Trail sprites. (Particles are drawn by fx_draw_particles.)
+	// 4. Trail positions. (Trails and particles are drawn by fx_draw_*.)
 	if (!frozen)
 		update_trail(game);
 }
@@ -287,7 +292,7 @@ bool fx_brick_flashing(int row, int col)
 	return brick_flash[row][col] > 0;
 }
 
-bool fx_paddle_squashed(void)
+int fx_paddle_squash_frame(void)
 {
-	return squash_timer > 0;
+	return squash_timer > 0 ? FX_SQUASH_FRAMES - squash_timer : -1;
 }
