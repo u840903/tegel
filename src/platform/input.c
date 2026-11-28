@@ -1,5 +1,6 @@
 #include "platform/input.h"
 
+#include "core/replay_format.h"
 #include "platform/pd.h"
 
 static bool discard_next_crank = true;
@@ -15,15 +16,6 @@ void input_init(void)
 void input_discard_next_crank(void)
 {
 	discard_next_crank = true;
-}
-
-static int16_t to_hundredths(float degrees)
-{
-	float scaled = degrees * 100.0f;
-	long rounded = (long)(scaled + (scaled >= 0.0f ? 0.5f : -0.5f));
-	if (rounded > 32767) rounded = 32767;
-	if (rounded < -32767) rounded = -32767;
-	return (int16_t)rounded;
 }
 
 void input_read(GameInput* input)
@@ -44,7 +36,7 @@ void input_read(GameInput* input)
 	PDButtons current, pushed, released;
 	pd->system->getButtonState(&current, &pushed, &released);
 
-	input->crank_hundredths = to_hundredths(change);
+	input->crank_hundredths = crank_to_hundredths(change);
 	input->docked = docked;
 	input->a_pressed = (pushed & kButtonA) != 0;
 	input->b_pressed = (pushed & kButtonB) != 0;

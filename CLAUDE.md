@@ -13,7 +13,7 @@ A crank-controlled brick-breaker for Playdate, written in C. The author plays bu
 
 ## Current milestone
 
-M0, M1 and M2 are done (2026-11-28). M1 result: the crank is fun, so it stays the control. High sensitivity is the default, and boost is always on. M2 result: the author played to game over and to a win on the device, and ran the Fast start top-speed test with no pass-through. Next is **M2.5: debug tools**. See "Detailed Implementation Plan" in the design.
+M0, M1, M2 and M2.5 are done (2026-11-28). M1 result: the crank is fun, so it stays the control. High sensitivity is the default, and boost is always on. M2 result: the author played to game over and to a win on the device, and ran the Fast start top-speed test with no pass-through. M2.5 result: Stress ran 120 s on the device with 0 dropped frames, longest frame 20 ms (placeholder art). Next is **M3: high score save**. See "Detailed Implementation Plan" in the design.
 
 ## SDK
 
@@ -36,7 +36,9 @@ M0, M1 and M2 are done (2026-11-28). M1 result: the crank is fun, so it stays th
 - `make` runs `make test`, then builds the Simulator and device versions and packages them into `Tegel.pdx`.
 - `make DEBUG=1` does the same with the debug tools, in a separate `build-debug/` folder.
 - `make test` runs the Mac unit tests with address and undefined-behaviour checks.
-- `make replay REC=recordings/x.dat [FRAME=N]` replays a recording on the Mac. It is available from M2.5.
+- `make replay REC=recordings/x.dat [FRAME=N]` replays a recording on the Mac: prints state changes, events, menu changes, checksum results and the game state at the end (or at frame N). Exit code 1 on a checksum mismatch.
+- **Recordings** (debug builds): start on the Title + A frame, so replay is `game_init` with the header's high score and settings, then `game_step` per frame. Menu changes are stored with their frame. `game_new` must reset everything except the high score, or replays drift. Format: `src/core/replay_format.c`. The commit comes from the generated, git-ignored `src/platform/commit.h` ("+" means uncommitted changes under `src/`).
+- `make fetch-rec [NAME=x]` copies `rec.dat` from a USB-connected Playdate (`/Volumes/PLAYDATE/Data/com.u840903.tegel/rec.dat` in data-disk mode) to `recordings/<NAME>.dat`, then restarts the game.
 - `make install` builds, then copies `Tegel.pdx` to a USB-connected Playdate and starts it (`tools/install.sh`: `pdutil datadisk`, copy to `/Volumes/PLAYDATE/Games/`, eject, `pdutil run`).
 - `make clean` removes build output.
 - `make debug` (lowercase) is `common.mk`'s unoptimised build. It is **not** the same as `make DEBUG=1`.
@@ -44,5 +46,6 @@ M0, M1 and M2 are done (2026-11-28). M1 result: the crank is fun, so it stays th
 
 ## Facts still to confirm on the device
 
-- [ ] `update()` stops being called while the system menu is open.
+- [ ] `update()` stops being called while the system menu is open. (No longer blocks anything: frame timing skips the first frame after `kEventResume`, and recording only sees frames that run.)
+- [x] A device recording replays on the Mac with every checksum matching: `recordings/2026-11-28-m25-device.dat`, 4679 frames, 18/18 (2026-11-28). Device and Mac results are identical, so device recordings can be used for replay.
 - [x] Data-disk mode works from the Mac with `pdutil <port> datadisk`; the device mounts at `/Volumes/PLAYDATE` with `Games/` at its root (confirmed 2026-11-28 by `make install`). The data folder for recordings is expected at `/Volumes/PLAYDATE/Data/com.u840903.tegel/`. Check this the first time a recording is copied.

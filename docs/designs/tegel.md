@@ -349,6 +349,7 @@ These are compiled only in debug builds (`make DEBUG=1`). The Playdate allows **
         *   one `GameInput` per frame
         *   a game-state checksum after every 250th step
     *   It is written to `rec.dat` on `GameEnded`, `kEventPause` and `kEventTerminate`. None of these happen during play.
+    *   **As built (M2.5):** a recording starts on the frame A is pressed on the title screen, and `game_new` resets everything except the high score, so replay starts from `game_init` with the header's high score and menu settings. Instead of settings snapshots, every menu change is stored with its frame, which also covers the Serve rule (settings follow the menu during Serve).
     *   A hard freeze loses the recording (accepted risk, §14).
     *   If the buffer fills, recording stops and logs it.
 *   **Replay on the Mac:**
@@ -363,7 +364,8 @@ These are compiled only in debug builds (`make DEBUG=1`). The Playdate allows **
     *   Full grid. Bricks reappear right after breaking but still emit `BrickBroken`.
     *   The bottom reflects.
     *   3 balls at top speed.
-    *   The game never changes state.
+    *   The game never changes state, until Normal is chosen in the menu, which returns to the title screen.
+    *   It starts on launch from Serve while Stress is chosen.
     *   `fx.c` keeps all 64 particles active and shakes on every brick break.
     *   This is the 120-second test for Goal 3.
 *   **Fast start (`Settings.fast_start`):** each new game starts at top speed. Used for the Goal 4 test.

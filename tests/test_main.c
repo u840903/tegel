@@ -7,12 +7,14 @@ int test_checks = 0;
 void test_physics(void);
 void test_level(void);
 void test_game(void);
+void test_replay(void);
 
 int main(void)
 {
 	test_physics();
 	test_level();
 	test_game();
+	test_replay();
 
 	printf("%d checks, %d failures\n", test_checks, test_failures);
 	return test_failures == 0 ? 0 : 1;

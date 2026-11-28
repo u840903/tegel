@@ -39,6 +39,13 @@ UDEFS += -DTEGEL_DEBUG=1
 override OBJDIR = build-debug
 endif
 
+# The git commit goes into debug builds (recordings) and replay through a
+# generated header. It is rewritten only when the text changes, so it doesn't
+# force rebuilds. "+" marks uncommitted changes under src/.
+GIT_COMMIT := $(shell git rev-parse --short=8 HEAD 2>/dev/null || echo unknown)$(shell git diff --quiet HEAD -- src 2>/dev/null || echo +)
+COMMIT_LINE := \#define TEGEL_COMMIT "$(GIT_COMMIT)"
+$(shell mkdir -p src/platform; [ "`cat src/platform/commit.h 2>/dev/null`" = '$(COMMIT_LINE)' ] || echo '$(COMMIT_LINE)' > src/platform/commit.h)
+
 # Defined before the include so `all` stays the default goal and the tests run first.
 all: test
 
@@ -64,7 +71,7 @@ HOST_FLAGS = -std=c11 $(WARN) -fsanitize=address,undefined -g -Isrc
 TEST_SRC  = $(wildcard src/core/*.c src/levels/*.c tests/*.c)
 CORE_SRC  = $(wildcard src/core/*.c src/levels/*.c)
 
-.PHONY: test replay install
+.PHONY: test replay install fetch-rec
 
 test:
 	@if [ -d src/core ] && grep -rnE '\b(malloc|calloc|realloc|free|sinf|cosf|atan2f)[[:space:]]*\(' src/core; then \
@@ -74,9 +81,14 @@ test:
 	./tests/run_tests
 
 replay:
+	@if [ -z "$(REC)" ]; then echo "usage: make replay REC=recordings/<name>.dat [FRAME=N]"; exit 1; fi
 	$(HOST_CC) $(HOST_FLAGS) $(CORE_SRC) tools/replay.c -o tools/replay
 	./tools/replay $(REC) $(FRAME)
 
 # Copy the built game to a USB-connected Playdate and start it.
 install: all
 	./tools/install.sh $(PRODUCT)
+
+# Copy rec.dat from a USB-connected Playdate into recordings/<NAME>.dat.
+fetch-rec:
+	./tools/fetch_rec.sh $(NAME)

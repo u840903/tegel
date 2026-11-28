@@ -2,6 +2,7 @@
 // See docs/designs/tegel.md, Technical Plan §2.
 
 #include "core/game.h"
+#include "platform/debug.h"
 #include "platform/input.h"
 #include "platform/menu.h"
 #include "platform/pd.h"
@@ -38,6 +39,7 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 
 		input_init();
 		render_init(font);
+		debug_init(font);
 		menu_init(&menu_settings);
 		game_init(&game, 0, &menu_settings, 0);
 
@@ -45,9 +47,18 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 		break;
 	}
 
+	case kEventPause:
+		debug_on_pause();
+		break;
+
 	case kEventResume:
 		// Cranking done while the system menu was open must not move the paddle.
 		input_discard_next_crank();
+		debug_on_resume();
+		break;
+
+	case kEventTerminate:
+		debug_on_terminate();
 		break;
 
 	default:
@@ -60,15 +71,19 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 static int update(void* userdata)
 {
 	(void)userdata;
+	debug_frame_start();
 
 	GameInput input;
 	input_read(&input);
 
 	game_set_menu_settings(&game, &menu_settings);
+	debug_before_step(&game, &input, &menu_settings);
 	game_step(&game, &input, &events);
+	debug_after_step(&game, &events);
 
 	render_sync(&game);
 	pd->system->drawFPS(380, 0);
+	debug_frame_end(&game, &input);
 
 	return 1;
 }

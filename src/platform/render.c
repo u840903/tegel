@@ -4,6 +4,7 @@
 
 #include "core/physics.h"
 #include "platform/pd.h"
+#include "platform/text.h"
 
 enum {
 	Z_BRICK = 5,
@@ -41,23 +42,6 @@ static bool shown_new_high = false;
 static bool screen_initialised = false;
 
 // ---- text helpers -----------------------------------------------------------
-
-// Write a non-negative integer into buf (at least 12 bytes). No allocation.
-static const char* int_to_text(int value, char* buf)
-{
-	char tmp[12];
-	int n = 0;
-	if (value < 0)
-		value = 0;
-	do {
-		tmp[n++] = (char)('0' + value % 10);
-		value /= 10;
-	} while (value > 0 && n < 11);
-	for (int i = 0; i < n; i++)
-		buf[i] = tmp[n - 1 - i];
-	buf[n] = '\0';
-	return buf;
-}
 
 static void draw_text(const char* text, int x, int y)
 {
@@ -117,14 +101,14 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 
 	int x = (int)bounds.x;
 	int y = (int)bounds.y;
-	char buf[12];
+	char buf[13];
 
 	draw_text("Score", x + 4, y);
-	draw_text(int_to_text(shown_score, buf), x + 56, y);
+	draw_text(text_int(shown_score, buf), x + 56, y);
 	draw_text("Lives", x + 140, y);
-	draw_text(int_to_text(shown_lives, buf), x + 188, y);
+	draw_text(text_int(shown_lives, buf), x + 188, y);
 	draw_text("Best", x + 230, y);
-	draw_text(int_to_text(shown_high, buf), x + 272, y);
+	draw_text(text_int(shown_high, buf), x + 272, y);
 
 	pd->graphics->fillRect(x, y + (int)SCOREBAR_H - 1, (int)SCREEN_W, 1, kColorBlack);
 }
@@ -159,17 +143,17 @@ static void draw_screen(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 	(void)bounds;
 	(void)drawrect;
 
-	char buf[12];
+	char buf[13];
 	char score_line[24];
 	strcpy(score_line, "Score ");
-	strcat(score_line, int_to_text(shown_score, buf));
+	strcat(score_line, text_int(shown_score, buf));
 
 	switch (shown_state) {
 	case STATE_TITLE: {
 		int cx = (int)SCREEN_W / 2;
 		char best_line[24];
 		strcpy(best_line, "Best ");
-		strcat(best_line, int_to_text(shown_high, buf));
+		strcat(best_line, text_int(shown_high, buf));
 		pd->graphics->fillRect(0, 0, (int)SCREEN_W, (int)SCREEN_H, kColorWhite);
 		draw_text_centered("T E G E L", cx, 70);
 		draw_text_centered("Press A to start", cx, 130);

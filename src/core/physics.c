@@ -218,6 +218,12 @@ bool ball_step(Game* game, int i, EventList* events)
 			bounce_off_paddle(ball, &game->paddle, game->speed, events);
 		}
 
+		// Stress scene: the bottom reflects, so no ball is ever lost.
+		if (game->settings.stress && ball->y + BALL_R > SCREEN_H) {
+			ball->y = SCREEN_H - BALL_R;
+			ball->vy = -absf(ball->vy);
+		}
+
 		// Velocity may have changed this sub-step.
 		step_x = ball->vx / (float)steps;
 		step_y = ball->vy / (float)steps;

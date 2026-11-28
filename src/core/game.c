@@ -63,14 +63,16 @@ static void end_game(Game* game, GameState state, EventList* events)
 
 void game_new(Game* game, const Settings* settings)
 {
-	game->menu_settings = *settings;
-	game->score = 0;
-	game->new_high_score = false;
+	// Reset everything except the high score, so the state after this call
+	// depends only on the high score and the settings. Replay relies on this.
+	Settings menu = *settings;
+	int high_score = game->high_score;
+	memset(game, 0, sizeof(*game));
+	game->high_score = high_score;
+	game->menu_settings = menu;
+	game->settings = menu;
 	game->lives = START_LIVES;
-	game->level = 0;
-	game->bricks_broken = 0;
-	game->ball_count = 0;
-	game->speed = settings->fast_start ? BALL_SPEED_MAX : BALL_SPEED_START;
+	game->speed = menu.fast_start ? BALL_SPEED_MAX : BALL_SPEED_START;
 	game->paddle.x = SCREEN_W / 2.0f;
 	level_load(LEVELS[0], game);
 	enter_serve(game);
@@ -108,8 +110,53 @@ static void step_balls(Game* game, EventList* events)
 	}
 }
 
+// Stress scene: full grid, 3 balls at top speed spread across the bounce
+// directions. The bottom reflects and bricks come back, so it runs forever.
+static void start_stress(Game* game)
+{
+	static const int DIRS[MAX_BALLS] = { 3, 6, 9 };
+	for (int r = 0; r < BRICK_ROWS; r++)
+		for (int c = 0; c < BRICK_COLS; c++) {
+			game->bricks[r][c].alive = true;
+			game->bricks[r][c].drops_capsule = false;
+		}
+	game->bricks_left = BRICK_ROWS * BRICK_COLS;
+	game->speed = BALL_SPEED_MAX;
+	game->ball_count = MAX_BALLS;
+	for (int i = 0; i < MAX_BALLS; i++) {
+		Ball* ball = &game->balls[i];
+		ball->x = game->paddle.x;
+		ball->y = PADDLE_Y - PADDLE_H / 2.0f - BALL_R;
+		ball->vx = BOUNCE_DIRS[DIRS[i]][0] * BALL_SPEED_MAX;
+		ball->vy = BOUNCE_DIRS[DIRS[i]][1] * BALL_SPEED_MAX;
+	}
+}
+
+static void step_stress(Game* game, const GameInput* input, EventList* events)
+{
+	// Leaving Stress in the menu ends the scene.
+	if (!game->menu_settings.stress) {
+		game->ball_count = 0;
+		enter_state(game, STATE_TITLE);
+		return;
+	}
+	paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
+	step_balls(game, events);
+	for (int r = 0; r < BRICK_ROWS; r++)
+		for (int c = 0; c < BRICK_COLS; c++)
+			if (!game->bricks[r][c].alive) {
+				game->bricks[r][c].alive = true;
+				game->bricks_left++;
+			}
+}
+
 static void step_play(Game* game, const GameInput* input, EventList* events)
 {
+	if (game->settings.stress) {
+		step_stress(game, input, events);
+		return;
+	}
+
 	paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
 	step_balls(game, events);
 
@@ -151,7 +198,10 @@ void game_step(Game* game, const GameInput* input, EventList* events)
 		paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
 		place_ball_on_paddle(game);
 		if (input->a_pressed) {
-			ball_launch(&game->balls[0], game->paddle.x, game->speed);
+			if (game->settings.stress)
+				start_stress(game);
+			else
+				ball_launch(&game->balls[0], game->paddle.x, game->speed);
 			enter_state(game, STATE_PLAY);
 		}
 		break;
