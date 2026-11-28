@@ -71,7 +71,7 @@ HOST_FLAGS = -std=c11 $(WARN) -fsanitize=address,undefined -g -Isrc
 TEST_SRC  = $(wildcard src/core/*.c src/levels/*.c tests/*.c)
 CORE_SRC  = $(wildcard src/core/*.c src/levels/*.c)
 
-.PHONY: test replay install fetch-rec
+.PHONY: test replay install sim fetch-rec
 
 test:
 	@if [ -d src/core ] && grep -rnE '\b(malloc|calloc|realloc|free|sinf|cosf|atan2f)[[:space:]]*\(' src/core; then \
@@ -88,6 +88,11 @@ replay:
 # Copy the built game to a USB-connected Playdate and start it.
 install: all
 	./tools/install.sh $(PRODUCT)
+
+# Build, then open the game in the Playdate Simulator (restarting it if open).
+sim: all
+	-osascript -e 'quit app "Playdate Simulator"' 2>/dev/null
+	open -a "$(SDK)/bin/Playdate Simulator.app" $(PRODUCT)
 
 # Copy rec.dat from a USB-connected Playdate into recordings/<NAME>.dat.
 fetch-rec:

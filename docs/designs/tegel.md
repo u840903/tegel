@@ -143,7 +143,7 @@ Each milestone ends with an exam on the device and a git commit. Full details ar
 
 From here on, this document is written for Claude sessions. The author doesn't need to read it: the Goals, Milestones and user journeys above describe what the game does. Where this section and the code disagree on an exact rule, the code and its tests win. This section states the guarantees the code must keep.
 
-API names were checked against the installed SDK, version 3.1.2, at `/Users/u/Developer/PlaydateSDK/C_API`.
+API names were checked against the installed SDK, version 3.1.2, at `$PLAYDATE_SDK_PATH/C_API`.
 
 ### 1. Two layers: pure game logic and the Playdate layer
 
@@ -564,7 +564,7 @@ Each alternative below was raised during the brainstorm or drafting and turned d
 
 ## Detailed Implementation Plan
 
-Claude creates every file except the art in `Source/images/`, which the author supplies. Files are listed in the milestone where they first appear. Later changes to a file are listed in the milestone that makes them. Paths are relative to `/Users/u/p/tegel/`. Item numbers are stable IDs.
+Claude creates every file except the art in `Source/images/`, which the author supplies. Files are listed in the milestone where they first appear. Later changes to a file are listed in the milestone that makes them. Paths are relative to the project root. Item numbers are stable IDs.
 
 Each milestone ends with an exam in two parts:
 
@@ -602,7 +602,7 @@ Then comes a git commit.
     5.  Balls are always a list (`balls[]` + `ball_count`).
     6.  Game logic never draws. It emits events. Effect state lives in `fx.c`.
     7.  Tuning numbers live in `src/config.h`. When this design and `config.h` disagree, `config.h` wins.
-    8.  Use only functions declared in the SDK 3.1.2 headers (`/Users/u/Developer/PlaydateSDK/C_API/pd_api/`). Check the header first.
+    8.  Use only functions declared in the SDK 3.1.2 headers (`$PLAYDATE_SDK_PATH/C_API/pd_api/`). Check the header first.
     9.  Never use "Breakout" in file names, code or on-screen text.
     10. `make` (which runs `make test`) must pass, and the game must run in the Simulator, before any device build. Commit at the end of each milestone.
     11. At most 3 system menu items: Sensitivity, plus Debug in debug builds, plus Crank boost until M1 is decided.
@@ -627,14 +627,14 @@ Then comes a git commit.
 
 *   **Proposed Changes**: plain steps for the author.
     *   **Build:** type `make` in Terminal in the project folder.
-    *   **Simulator:** open `Tegel.pdx` with the Playdate Simulator app in `/Users/u/Developer/PlaydateSDK/bin`.
+    *   **Simulator:** open `Tegel.pdx` with the Playdate Simulator app in `$PLAYDATE_SDK_PATH/bin`.
     *   **Device:** connect the Playdate with the USB cable. In the Simulator, choose Device → Upload Game to Device.
     *   **Debug version:** `make DEBUG=1`. The Playdate menu (Menu button) then has a Debug item.
     *   **Reporting a bug:**
         1.  Use the debug version. Play until the bug happens.
         2.  Lose all lives, or press Menu. Either saves the recording.
         3.  Copy `rec.dat` into the project's `recordings/` folder under a new name, such as `2026-12-01-ball-stuck.dat`:
-            *   **Simulator:** from `/Users/u/Developer/PlaydateSDK/Disk/Data/com.u840903.tegel/`
+            *   **Simulator:** from `$PLAYDATE_SDK_PATH/Disk/Data/com.u840903.tegel/`
             *   **Device:** put it in data-disk mode, then copy from `Data/com.u840903.tegel/`. The exact menu path is confirmed in M0.
         4.  Tell Claude what happened and roughly when.
     *   **Settings and art:** how to set sensitivity, and how to add art (M6).
@@ -961,7 +961,7 @@ Then comes a git commit.
 *   **Claude checks:** `make` passes.
 *   **Author checks:**
     1.  Set a high score, then restart the Playdate. The title screen shows it.
-    2.  In the Simulator, open `/Users/u/Developer/PlaydateSDK/Disk/Data/com.u840903.tegel/save.dat` in TextEdit, change one digit and save.
+    2.  In the Simulator, open `$PLAYDATE_SDK_PATH/Disk/Data/com.u840903.tegel/save.dat` in TextEdit, change one digit and save.
     3.  Restart the game. The high score shows 0 and the game doesn't crash.
 
 ### M4: Brick-hit feel (visual only, placeholder art)

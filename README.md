@@ -14,11 +14,11 @@ This runs the tests, then builds `Tegel.pdx`.
 
 ## Play in the Simulator
 
-Open `Tegel.pdx` with the Playdate Simulator app:
+```
+make sim
+```
 
-```
-open -a "/Users/u/Developer/PlaydateSDK/bin/Playdate Simulator.app" Tegel.pdx
-```
+This builds the game and opens it in the Playdate Simulator.
 
 ## Play on the Playdate
 
@@ -44,7 +44,7 @@ If you switch between `make` and `make DEBUG=1`, nothing extra is needed. The tw
 2. Play until the bug happens.
 3. Lose all lives, or press the Menu button. Either one saves the recording as `rec.dat`. The next game replaces it.
 4. Tell Claude what happened and roughly when. Claude copies the file:
-   - **Simulator:** from `/Users/u/Developer/PlaydateSDK/Disk/Data/com.u840903.tegel/`.
+   - **Simulator:** from `$PLAYDATE_SDK_PATH/Disk/Data/com.u840903.tegel/`.
    - **Device:** leave the Playdate plugged in. Claude puts it in data-disk mode and copies the file.
 
 ## High score

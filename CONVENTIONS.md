@@ -15,7 +15,7 @@ Every Claude session follows these rules. The design is in [docs/designs/tegel.m
 5. **Balls are a list.** Always use `balls[]` and `ball_count`. Never assume one ball.
 6. **Game logic never draws.** It emits events. Effect state (flash, squash, shake, trail, particles) lives in `src/platform/fx.c`.
 7. **Tuning numbers live in `src/config.h`.** When the design doc and `config.h` disagree, `config.h` wins.
-8. **Real SDK functions only.** Use only functions declared in the SDK 3.1.2 headers in `/Users/u/Developer/PlaydateSDK/C_API/pd_api/`. Check the header before using a function.
+8. **Real SDK functions only.** Use only functions declared in the SDK 3.1.2 headers in `$PLAYDATE_SDK_PATH/C_API/pd_api/`. Check the header before using a function.
 9. **No "Breakout".** Never use the word in file names, code or on-screen text.
 10. **Before a device build:**
     - `make` passes. It runs `make test` first.

@@ -17,12 +17,12 @@ M0–M5 are done (2026-11-28). M1 result: the crank is fun, so it stays the cont
 
 ## SDK
 
-- **Installed:** SDK 3.1.2 at `/Users/u/Developer/PlaydateSDK`, found through `SDKRoot` in `~/.Playdate/config`.
+- **Installed:** SDK 3.1.2 at `$PLAYDATE_SDK_PATH` (also found through `SDKRoot` in `~/.Playdate/config`).
 - **Headers:** `C_API/pd_api/*.h`.
 - **Manual:** `Inside Playdate with C.html`.
 - **Build file:** `C_API/buildsupport/common.mk`.
-- **Simulator:** `/Users/u/Developer/PlaydateSDK/bin/Playdate Simulator.app`.
-- **Simulator data folder:** `/Users/u/Developer/PlaydateSDK/Disk/Data/com.u840903.tegel/`.
+- **Simulator:** `$PLAYDATE_SDK_PATH/bin/Playdate Simulator.app`.
+- **Simulator data folder:** `$PLAYDATE_SDK_PATH/Disk/Data/com.u840903.tegel/`.
 
 ## Toolchain
 
@@ -39,6 +39,7 @@ M0–M5 are done (2026-11-28). M1 result: the crank is fun, so it stays the cont
 - `make replay REC=recordings/x.dat [FRAME=N]` replays a recording on the Mac: prints state changes, events, menu changes, checksum results and the game state at the end (or at frame N). Exit code 1 on a checksum mismatch.
 - **Recordings** (debug builds): start on the Title + A frame, so replay is `game_init` with the header's high score and settings, then `game_step` per frame. Menu changes are stored with their frame. `game_new` must reset everything except the high score, or replays drift. Format: `src/core/replay_format.c`. The commit comes from the generated, git-ignored `src/platform/commit.h` ("+" means uncommitted changes under `src/`).
 - `make fetch-rec [NAME=x]` copies `rec.dat` from a USB-connected Playdate (`/Volumes/PLAYDATE/Data/com.u840903.tegel/rec.dat` in data-disk mode) to `recordings/<NAME>.dat`, then restarts the game.
+- `make sim` builds, then opens the game in the Simulator (restarting it if open).
 - `make install` builds, then copies `Tegel.pdx` to a USB-connected Playdate and starts it (`tools/install.sh`: `pdutil datadisk`, copy to `/Volumes/PLAYDATE/Games/`, eject, `pdutil run`).
 - `make clean` removes build output.
 - `make debug` (lowercase) is `common.mk`'s unoptimised build. It is **not** the same as `make DEBUG=1`.

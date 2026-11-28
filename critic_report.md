@@ -62,7 +62,7 @@ Deduplicated, this comes to **16 major** and **about 20 minor** items. Many over
 * **Goals 5 and 6** have no "Measured by" clause.
 * **Level check:** it should also check the row count. A missing row compiles to an empty entry.
 * **"Three targets" vs four:** the build is described as having three targets but lists four. Also, `make DEBUG=1` is a different thing from `common.mk`'s own `debug` target.
-* **Inconsistent SDK path form:** `~/Developer` in one place, `/Users/u/Developer` in another.
+* **Inconsistent SDK path form:** `~/Developer` in one place, an absolute path in another.
 * **Formatting:**
   * the 180-character-wide diagram
   * Pros/Cons formatted inconsistently in Alternatives
