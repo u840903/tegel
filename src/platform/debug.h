@@ -26,6 +26,9 @@ void debug_frame_end(const Game* game, const GameInput* input);
 // Show or hide the overlay. Also resets the frame counters.
 void debug_set_overlay(bool on);
 
+// Don't count the next frame's timing (e.g. after a slow file write).
+void debug_skip_frame_timing(void);
+
 void debug_on_pause(void);
 void debug_on_resume(void);
 void debug_on_terminate(void);
@@ -46,6 +49,7 @@ static inline void debug_frame_end(const Game* game, const GameInput* input)
 {
 	(void)game; (void)input;
 }
+static inline void debug_skip_frame_timing(void) {}
 static inline void debug_on_pause(void) {}
 static inline void debug_on_resume(void) {}
 static inline void debug_on_terminate(void) {}

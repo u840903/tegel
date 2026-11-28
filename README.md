@@ -46,3 +46,7 @@ If you switch between `make` and `make DEBUG=1`, nothing extra is needed. The tw
 4. Tell Claude what happened and roughly when. Claude copies the file:
    - **Simulator:** from `/Users/u/Developer/PlaydateSDK/Disk/Data/com.u840903.tegel/`.
    - **Device:** leave the Playdate plugged in. Claude puts it in data-disk mode and copies the file.
+
+## High score
+
+The best score is saved on the Playdate when a game ends with a new high score, and shown as "Best". If the save file is missing or damaged, Best starts at 0.

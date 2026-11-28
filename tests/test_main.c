@@ -8,6 +8,7 @@ void test_physics(void);
 void test_level(void);
 void test_game(void);
 void test_replay(void);
+void test_save_format(void);
 
 int main(void)
 {
@@ -15,6 +16,7 @@ int main(void)
 	test_level();
 	test_game();
 	test_replay();
+	test_save_format();
 
 	printf("%d checks, %d failures\n", test_checks, test_failures);
 	return test_failures == 0 ? 0 : 1;

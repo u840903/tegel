@@ -149,6 +149,11 @@ void debug_on_pause(void)
 	save_recording();
 }
 
+void debug_skip_frame_timing(void)
+{
+	skip_next_frame = true;
+}
+
 void debug_on_resume(void)
 {
 	skip_next_frame = true;

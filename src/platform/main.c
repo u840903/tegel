@@ -7,6 +7,7 @@
 #include "platform/menu.h"
 #include "platform/pd.h"
 #include "platform/render.h"
+#include "platform/save.h"
 
 PlaydateAPI* pd = NULL;
 
@@ -41,7 +42,7 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 		render_init(font);
 		debug_init(font);
 		menu_init(&menu_settings);
-		game_init(&game, 0, &menu_settings, 0);
+		game_init(&game, 0, &menu_settings, save_read());
 
 		pd->system->setUpdateCallback(update, NULL);
 		break;
@@ -68,6 +69,18 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 	return 0;
 }
 
+// Save the high score when a game ends with a new best.
+static void save_on_game_end(const Game* g, const EventList* ev)
+{
+	for (int i = 0; i < ev->count; i++) {
+		if (ev->items[i].type == EVENT_GAME_ENDED && g->new_high_score) {
+			save_write(g->high_score);
+			debug_skip_frame_timing();
+			return;
+		}
+	}
+}
+
 static int update(void* userdata)
 {
 	(void)userdata;
@@ -80,6 +93,7 @@ static int update(void* userdata)
 	debug_before_step(&game, &input, &menu_settings);
 	game_step(&game, &input, &events);
 	debug_after_step(&game, &events);
+	save_on_game_end(&game, &events);
 
 	render_sync(&game);
 	pd->system->drawFPS(380, 0);

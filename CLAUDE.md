@@ -13,7 +13,7 @@ A crank-controlled brick-breaker for Playdate, written in C. The author plays bu
 
 ## Current milestone
 
-M0, M1, M2 and M2.5 are done (2026-11-28). M1 result: the crank is fun, so it stays the control. High sensitivity is the default, and boost is always on. M2 result: the author played to game over and to a win on the device, and ran the Fast start top-speed test with no pass-through. M2.5 result: Stress ran 120 s on the device with 0 dropped frames, longest frame 20 ms (placeholder art). Next is **M3: high score save**. See "Detailed Implementation Plan" in the design.
+M0, M1, M2, M2.5 and M3 are done (2026-11-28). M1 result: the crank is fun, so it stays the control. High sensitivity is the default, and boost is always on. M2 result: the author played to game over and to a win on the device, and ran the Fast start top-speed test with no pass-through. M2.5 result: Stress ran 120 s on the device with 0 dropped frames, longest frame 20 ms (placeholder art). M3 result: the high score survives a restart on the device, a second save replaces the first, and a save with one changed digit gives 0 without a crash. Next is **M4: brick-hit feel**. See "Detailed Implementation Plan" in the design.
 
 ## SDK
 
@@ -45,6 +45,8 @@ M0, M1, M2 and M2.5 are done (2026-11-28). M1 result: the crank is fun, so it st
 - **Simulator console:** `print`/`logToConsole` output shows in the Simulator's console window (Window → Console).
 
 ## Facts still to confirm on the device
+
+- [x] `file->rename` overwrites an existing target on the device (M3: second save replaced the first, no `save.tmp` left). The save is `/Volumes/PLAYDATE/Data/com.u840903.tegel/save.dat` in data-disk mode.
 
 - [ ] `update()` stops being called while the system menu is open. (No longer blocks anything: frame timing skips the first frame after `kEventResume`, and recording only sees frames that run.)
 - [x] A device recording replays on the Mac with every checksum matching: `recordings/2026-11-28-m25-device.dat`, 4679 frames, 18/18 (2026-11-28). Device and Mac results are identical, so device recordings can be used for replay.
