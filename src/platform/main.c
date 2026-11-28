@@ -107,7 +107,9 @@ static int update(void* userdata)
 
 	fx_frame(&game, &events);
 	render_sync(&game);
-	pd->system->drawFPS(380, 0);
+#ifdef TEGEL_DEBUG
+	pd->system->drawFPS(380, 0);   // debug builds only
+#endif
 	debug_frame_end(&game, &input);
 
 	return 1;
