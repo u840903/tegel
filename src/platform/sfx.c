@@ -7,6 +7,8 @@ static SoundChannel* channel = NULL;
 static PDSynthInstrument* paddle = NULL;
 static PDSynthInstrument* brick = NULL;
 static PDSynthInstrument* boom = NULL;
+static PDSynthInstrument* tick = NULL;
+static PDSynthInstrument* ding = NULL;
 
 // Brick pings by row, top row highest: a descending pentatonic scale
 // (C major pentatonic, MIDI notes), so pings sit with most of the music.
@@ -38,6 +40,8 @@ void sfx_init(void)
 	paddle = new_instrument(kWaveformSquare, 0.06f, 0.5f, 2);
 	brick = new_instrument(kWaveformTriangle, 0.09f, 0.7f, 4);
 	boom = new_instrument(kWaveformNoise, 0.35f, 0.8f, 2);
+	tick = new_instrument(kWaveformSquare, 0.025f, 0.35f, 2);
+	ding = new_instrument(kWaveformTriangle, 0.9f, 0.8f, 3);
 }
 
 static int brick_row(float y)
@@ -81,4 +85,20 @@ void sfx_frame(const EventList* events)
 		pd->sound->instrument->playMIDINote(brick, BRICK_NOTES[top_row], 1.0f, 0.1f, 0);
 	if (exploded)
 		pd->sound->instrument->playMIDINote(boom, 40, 1.0f, 0.4f, 0);
+}
+
+void sfx_level_clear(const Game* game)
+{
+	if (game->state != STATE_LEVEL_CLEAR)
+		return;
+	int t = game->state_timer - CLEAR_TALLY_START;
+	// Ticks while the time bonus counts up (none without a bonus).
+	if (game->time_bonus > 0 && t >= 0 && t < CLEAR_TALLY_FRAMES && t % CLEAR_TICK_EVERY == 0)
+		pd->sound->instrument->playMIDINote(tick, 84, 1.0f, 0.03f, 0);
+	// The ding when it lands, with the banner's shine: a bright chord.
+	if (t == CLEAR_TALLY_FRAMES) {
+		pd->sound->instrument->playMIDINote(ding, 84, 1.0f, 1.0f, 0);
+		pd->sound->instrument->playMIDINote(ding, 88, 0.8f, 1.0f, 0);
+		pd->sound->instrument->playMIDINote(ding, 91, 0.8f, 1.0f, 0);
+	}
 }

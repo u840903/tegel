@@ -14,4 +14,7 @@ void sfx_init(void);
 // Once per frame after game_step: plays at most one sound of each kind.
 void sfx_frame(const EventList* events);
 
+// Once per frame: the LEVEL CLEAR tally's ticks and the ding when it lands.
+void sfx_level_clear(const Game* game);
+
 #endif

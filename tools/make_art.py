@@ -258,6 +258,45 @@ def make_banners(glyphs):
             frames.append(f)
     save(table(frames), "banner-table-400-32.png")
 
+CLEAR_SWEEP = BANNER_SWEEP   # must match CLEAR_SWEEP_FRAMES in render.c
+
+def make_level_clear(glyphs):
+    """The LEVEL CLEAR banner, in the capsule banners' style but lasting: the
+    glow sweeps in and lights the letters, which stay lit (frames 0 to
+    CLEAR_SWEEP-1). Then a shine: the glow passes over the lit letters again,
+    black under it (the next CLEAR_SWEEP frames). The last frame is the lit
+    letters alone, held while the tally counts."""
+    bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+    word = "LEVEL CLEAR"
+    radius = 64.0
+    slant = 0.75
+    reach = radius + 16 * slant
+    span = 400 + 2 * reach
+    text = Image.new("RGBA", (400, 32), CLEAR)
+    draw_word(text, word, (400 - word_width(word, 3)) // 2, 5, 3, glyphs)
+
+    def frame(c, lit_behind, lit_ahead):
+        f = Image.new("RGBA", (400, 32), CLEAR)
+        for y in range(32):
+            for x in range(400):
+                threshold = (bayer[y % 4][x % 4] + 0.5) / 16.0
+                is_text = text.getpixel((x, y))[3] > 0
+                u = x + slant * (y - 16)
+                light = 1.0 - abs(u - c) / radius
+                if light > threshold:
+                    f.putpixel((x, y), BLACK if is_text else WHITE)
+                elif is_text and ((u < c and lit_behind) or (u >= c and lit_ahead)):
+                    f.putpixel((x, y), WHITE)
+        return f
+
+    frames = []
+    for k in range(CLEAR_SWEEP):   # reveal: letters light up as the glow passes
+        frames.append(frame(-reach + span * k / (CLEAR_SWEEP - 1), True, False))
+    for k in range(CLEAR_SWEEP):   # shine over lit letters
+        frames.append(frame(-reach + span * k / (CLEAR_SWEEP - 1), True, True))
+    frames.append(frame(-10000.0, True, True))   # hold: lit letters, no glow
+    save(table(frames), "level-clear-table-400-32.png")
+
 def rounded_bar(y0, y1):
     """A 48 px wide bar from row y0 to y1 with its four corner pixels cut off."""
     bar = Image.new("RGBA", (48, 6), CLEAR)
@@ -400,6 +439,7 @@ def main():
     make_capsule()
     make_particles()
     make_banners(glyphs)
+    make_level_clear(glyphs)
     make_crank_prompt()
     make_scorebar()
     make_gameover()

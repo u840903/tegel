@@ -68,7 +68,13 @@
 // State durations (frames)
 #define FRAMES_PER_SECOND   50
 #define LIFE_LOST_FRAMES    50
-#define LEVEL_CLEAR_FRAMES  100   // 2 s, time to read the time bonus
+#define LEVEL_CLEAR_FRAMES  150   // 3 s: the LEVEL CLEAR banner and the time bonus tally
+
+// LEVEL CLEAR presentation (frames into the state). The banner's glow reveals
+// the letters, the time bonus counts up with a tick, then a ding and a shine.
+#define CLEAR_TALLY_START   20    // the tally starts counting
+#define CLEAR_TALLY_FRAMES  60    // and reaches the full bonus this many frames later
+#define CLEAR_TICK_EVERY    3     // a tick every this many frames while counting
 
 // Level clock: each level sets its own seconds (Level.seconds). The clock
 // counts Play frames only and stops at 0 without penalty. Seconds left at a

@@ -307,7 +307,7 @@ Power-ups beyond multiball (Fireball, Unstoppable, Laser) are designed in [power
     *   The clock counts down one per Play frame (`Game.time_frames`). It doesn't run in Serve, Paused, or behind a message box. A lost ball doesn't reset it.
     *   At 0 the clock stops, with no penalty: play goes on and the level just gives no bonus (the author's choice over a "hurry up" speed-up or losing a life).
     *   At a level clear, each whole second left scores `TIME_BONUS_PER_SECOND` (10). The bonus is kept in `Game.time_bonus` for display. The last level gets its time bonus before the lives bonus.
-    *   The score bar shows the clock as M:SS right of the lives, rounded down like the bonus, so 0:00 means no bonus. The font has no ':', so the colon is drawn as two small squares. The LEVEL CLEAR box shows "TIME BONUS n" and now lasts 2 s (`LEVEL_CLEAR_FRAMES` 100).
+    *   The score bar shows the clock as M:SS right of the lives, rounded down like the bonus, so 0:00 means no bonus. The font has no ':', so the colon is drawn as two small squares. LEVEL CLEAR (author's request, 2026-11-29: the box was too boring) is now a pinball banner: a glow sweeps across and lights the words LEVEL CLEAR, which stay lit (`level-clear-table-400-32.png` from `tools/make_art.py`); the time bonus counts up below it with a tick (from frame `CLEAR_TALLY_START`, over `CLEAR_TALLY_FRAMES`), the score bar rolls up with it, then a ding and a shine of the glow over the letters. It lasts 3 s (`LEVEL_CLEAR_FRAMES` 150). Sounds in `sfx_level_clear` (`sfx.c`).
     *   Both fields are in the checksum. With these clocks, the playtest bots' median bonus is 700–870 per level, about what the level's bricks are worth.
 
 ### 10. Events and effects

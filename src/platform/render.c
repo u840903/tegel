@@ -32,6 +32,10 @@ enum { BANNER_W = 400, BANNER_H = 32, BANNER_Y = ((int)WALL_TOP + (int)SCREEN_H)
 	    BANNER_ANIM_FRAMES = 28 };
 // Capsule banners: BANNER_ANIM_FRAMES sweep frames per kind. NULL = none.
 static LCDBitmapTable* banner_table;
+// LEVEL CLEAR: CLEAR_SWEEP_FRAMES reveal frames, as many shine frames, then the
+// held frame (tools/make_art.py make_level_clear). NULL = text only.
+enum { CLEAR_SWEEP_FRAMES = 16, CLEAR_TABLE_FRAMES = 2 * CLEAR_SWEEP_FRAMES + 1 };
+static LCDBitmapTable* level_clear_table;
 // All bricks live in one screen-sized bitmap shown by one opaque sprite.
 // A cell is redrawn only when it changes. (Design §14 fallback: 128 brick
 // sprites made every moving sprite's dirty area check all of them.)
@@ -221,7 +225,22 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 
 static bool state_has_screen(GameState state)
 {
-	return state != STATE_SERVE && state != STATE_PLAY;
+	return state != STATE_SERVE && state != STATE_PLAY && state != STATE_LEVEL_CLEAR;
+}
+
+// The time bonus shown during LEVEL CLEAR: it counts up from 0 in steps of
+// TIME_BONUS_PER_SECOND. The score bar rolls up with it.
+static int tally_shown(const Game* game)
+{
+	if (game->state != STATE_LEVEL_CLEAR)
+		return game->time_bonus;
+	int t = game->state_timer - CLEAR_TALLY_START;
+	if (t <= 0)
+		return 0;
+	if (t >= CLEAR_TALLY_FRAMES)
+		return game->time_bonus;
+	int steps = game->time_bonus / TIME_BONUS_PER_SECOND;
+	return steps * t / CLEAR_TALLY_FRAMES * TIME_BONUS_PER_SECOND;
 }
 
 // Every message box (Paused, Ball lost, Level clear, and GameOver/Win without
@@ -329,12 +348,6 @@ static void draw_screen(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 	case STATE_LIFE_LOST:
 		draw_box("BALL LOST", NULL, NULL);
 		break;
-	case STATE_LEVEL_CLEAR: {
-		char bonus[32] = "TIME BONUS ";
-		text_append_int(bonus, (int)sizeof(bonus), shown_time_bonus);
-		draw_box("LEVEL CLEAR", bonus, NULL);
-		break;
-	}
 	case STATE_GAME_OVER:
 		draw_end(gameover_bitmap, "GAME OVER", score_line);
 		break;
@@ -390,6 +403,7 @@ void render_init(LCDFont* game_font)
 	paddle_fire_table = art_load_table("images/paddle-fire", MAX_CHARGES * 3);
 	paddle_unstoppable_table = art_load_table("images/paddle-unstoppable", MAX_CHARGES * 4);
 	banner_table = art_load_table("images/banner", (POWER_KIND_COUNT - 1) * BANNER_ANIM_FRAMES);
+	level_clear_table = art_load_table("images/level-clear", CLEAR_TABLE_FRAMES);
 
 	brick_table = art_load_table("images/brick", 2);
 	if (brick_table != NULL) {
@@ -562,10 +576,44 @@ static void draw_banner(void)
 	pd->sprite->addDirtyRect((LCDRect){ 0, BANNER_W, BANNER_Y, BANNER_Y + BANNER_H });
 }
 
+// LEVEL CLEAR: the banner (reveal, held while the tally counts, a shine when
+// it lands) and the counting time bonus below it.
+enum { CLEAR_TEXT_Y = BANNER_Y + BANNER_H + 14, CLEAR_TEXT_H = 16 };
+
+static void draw_level_clear(const Game* game)
+{
+	int t = game->state_timer;
+	int shine = t - (CLEAR_TALLY_START + CLEAR_TALLY_FRAMES);
+	if (level_clear_table != NULL) {
+		int frame = CLEAR_TABLE_FRAMES - 1;   // held
+		if (t < CLEAR_SWEEP_FRAMES)
+			frame = t;
+		else if (shine >= 0 && shine < CLEAR_SWEEP_FRAMES)
+			frame = CLEAR_SWEEP_FRAMES + shine;
+		pd->graphics->drawBitmap(pd->graphics->getTableBitmap(level_clear_table, frame), 0, BANNER_Y,
+		                         kBitmapUnflipped);
+	} else {
+		draw_text_centered("LEVEL CLEAR", (int)SCREEN_W / 2, BANNER_Y + 8);
+	}
+	pd->sprite->addDirtyRect((LCDRect){ 0, BANNER_W, BANNER_Y, BANNER_Y + BANNER_H });
+
+	if (t >= CLEAR_TALLY_START) {
+		char line[32] = "TIME BONUS ";
+		text_append_int(line, (int)sizeof(line), tally_shown(game));
+		draw_text_centered(line, (int)SCREEN_W / 2, CLEAR_TEXT_Y);
+		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, CLEAR_TEXT_Y, CLEAR_TEXT_Y + CLEAR_TEXT_H });
+	}
+}
+
 static void render_overlay(const Game* game)
 {
 	if (state_has_screen(game->state))
 		return;
+	if (game->state == STATE_LEVEL_CLEAR) {
+		draw_level_clear(game);
+		fx_draw_particles();
+		return;
+	}
 
 	draw_banner();
 	draw_cannons(game);
@@ -604,9 +652,13 @@ void render_sync(const Game* game)
 
 	// Whole seconds, rounded down like the time bonus: 0:00 means no bonus.
 	int seconds = game->time_frames / FRAMES_PER_SECOND;
-	if (game->score != shown_score || game->lives != shown_lives || game->high_score != shown_high ||
+	// During LEVEL CLEAR the score bar rolls up with the tally.
+	int score = game->score - game->time_bonus + tally_shown(game);
+	if (game->state != STATE_LEVEL_CLEAR)
+		score = game->score;
+	if (score != shown_score || game->lives != shown_lives || game->high_score != shown_high ||
 	    seconds != shown_seconds || game->time_bonus != shown_time_bonus) {
-		shown_score = game->score;
+		shown_score = score;
 		shown_lives = game->lives;
 		shown_high = game->high_score;
 		shown_seconds = seconds;
