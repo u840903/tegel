@@ -25,6 +25,8 @@ static LCDBitmap* ball_bitmaps[4];
 // frame. NULL = no flames (the art is missing).
 static LCDBitmapTable* paddle_fire_table;
 static int fire_tick;
+// BANNER_ANIM_FRAMES must match BANNER_FRAMES in tools/make_art.py.
+enum { BANNER_W = 400, BANNER_H = 32, BANNER_Y = 150, BANNER_ANIM_FRAMES = 16 };
 // Capsule banners: BANNER_ANIM_FRAMES sweep frames per kind. NULL = none.
 static LCDBitmapTable* banner_table;
 // All bricks live in one screen-sized bitmap shown by one opaque sprite.
@@ -454,8 +456,6 @@ static void sync_paddle(const Game* game)
 // box or full-screen art is up.
 // Flames rise from the paddle while fire charges wait; more charges, taller flames.
 enum { FIRE_W = 48, FIRE_H = 12 };
-// BANNER_ANIM_FRAMES must match BANNER_FRAMES in tools/make_art.py.
-enum { BANNER_W = 400, BANNER_H = 32, BANNER_Y = 150, BANNER_ANIM_FRAMES = 16 };
 
 static void draw_paddle_fire(const Game* game)
 {
