@@ -90,9 +90,16 @@ install: all
 	./tools/install.sh $(PRODUCT)
 
 # Build, then open the game in the Playdate Simulator (restarting it if open).
+# Quit a running Simulator and wait (up to 10 s) until it is gone, so the new
+# one doesn't land on the instance that is still quitting. Right after it
+# exits, macOS can still refuse the open (error -600) for a moment, so the
+# open is retried for up to 5 s.
 sim: all
 	-osascript -e 'quit app "Playdate Simulator"' 2>/dev/null
-	open -a "$(SDK)/bin/Playdate Simulator.app" $(PRODUCT)
+	@for i in $$(seq 100); do pgrep -xq "Playdate Simulator" || break; sleep 0.1; done
+	@for i in $$(seq 20); do \
+		open -a "$(SDK)/bin/Playdate Simulator.app" $(PRODUCT) 2>/dev/null && exit 0; sleep 0.25; \
+	done; echo "Could not open the Simulator"; exit 1
 
 # Copy rec.dat from a USB-connected Playdate into recordings/<NAME>.dat.
 fetch-rec:
