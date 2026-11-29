@@ -131,7 +131,7 @@ static int update(void* userdata)
 	speech_frame(&game, &events);
 	music_frame(&game);
 	sfx_frame(&events);
-	sfx_level_clear(&game);
+	sfx_screens(&game);
 	render_sync(&game);
 #ifdef TEGEL_DEBUG
 	pd->system->drawFPS(380, 0);   // debug builds only

@@ -87,18 +87,26 @@ void sfx_frame(const EventList* events)
 		pd->sound->instrument->playMIDINote(boom, 40, 1.0f, 0.4f, 0);
 }
 
-void sfx_level_clear(const Game* game)
+static void tally_sounds(int t, int frames, bool counting)
 {
-	if (game->state != STATE_LEVEL_CLEAR)
-		return;
-	int t = game->state_timer - CLEAR_TALLY_START;
-	// Ticks while the time bonus counts up (none without a bonus).
-	if (game->time_bonus > 0 && t >= 0 && t < CLEAR_TALLY_FRAMES && t % CLEAR_TICK_EVERY == 0)
+	if (counting && t >= 0 && t < frames && t % CLEAR_TICK_EVERY == 0)
 		pd->sound->instrument->playMIDINote(tick, 84, 1.0f, 0.03f, 0);
-	// The ding when it lands, with the banner's shine: a bright chord.
-	if (t == CLEAR_TALLY_FRAMES) {
+	// The ding when it lands: a bright chord.
+	if (t == frames) {
 		pd->sound->instrument->playMIDINote(ding, 84, 1.0f, 1.0f, 0);
 		pd->sound->instrument->playMIDINote(ding, 88, 0.8f, 1.0f, 0);
 		pd->sound->instrument->playMIDINote(ding, 91, 0.8f, 1.0f, 0);
+	}
+}
+
+void sfx_screens(const Game* game)
+{
+	int t = game->state_timer;
+	if (game->state == STATE_LEVEL_CLEAR)
+		tally_sounds(t - CLEAR_TALLY_START, CLEAR_TALLY_FRAMES, game->time_bonus > 0);
+	if (game->state == STATE_WIN) {
+		tally_sounds(t - WIN_TALLY_START, WIN_TALLY_FRAMES, game->lives > 0);
+		if (t % WIN_FIREWORK_EVERY == 0)   // a pop with each firework (fx.c), pitch varying
+			pd->sound->instrument->playMIDINote(boom, (MIDINote)(52 + (t / WIN_FIREWORK_EVERY) % 4 * 5), 0.6f, 0.2f, 0);
 	}
 }

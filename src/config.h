@@ -76,6 +76,14 @@
 #define CLEAR_TALLY_FRAMES  60    // and reaches the full bonus this many frames later
 #define CLEAR_TICK_EVERY    3     // a tick every this many frames while counting
 
+// YOU WIN presentation (frames into the state): the banner, the lives bonus
+// counted into the score, a ding, NEW HIGH SCORE, then PRESS A. Fireworks all along.
+#define WIN_TALLY_START     24
+#define WIN_TALLY_FRAMES    50
+#define WIN_PRESS_A_FRAMES  100   // PRESS A shows from here (A works at any time)
+#define WIN_FIREWORK_EVERY  14    // a firework burst every this many frames
+#define FX_FIREWORK_PARTICLES 14
+
 // Level clock: each level sets its own seconds (Level.seconds). The clock
 // counts Play frames only and stops at 0 without penalty. Seconds left at a
 // level clear score TIME_BONUS_PER_SECOND each.

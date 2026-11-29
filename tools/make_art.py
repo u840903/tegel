@@ -260,14 +260,13 @@ def make_banners(glyphs):
 
 CLEAR_SWEEP = BANNER_SWEEP   # must match CLEAR_SWEEP_FRAMES in render.c
 
-def make_level_clear(glyphs):
-    """The LEVEL CLEAR banner, in the capsule banners' style but lasting: the
+def make_lasting_banner(glyphs, word, name):
+    """A lasting banner (LEVEL CLEAR, YOU WIN), in the capsule banners' style: the
     glow sweeps in and lights the letters, which stay lit (frames 0 to
     CLEAR_SWEEP-1). Then a shine: the glow passes over the lit letters again,
     black under it (the next CLEAR_SWEEP frames). The last frame is the lit
     letters alone, held while the tally counts."""
     bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
-    word = "LEVEL CLEAR"
     radius = 64.0
     slant = 0.75
     reach = radius + 16 * slant
@@ -295,7 +294,7 @@ def make_level_clear(glyphs):
     for k in range(CLEAR_SWEEP):   # shine over lit letters
         frames.append(frame(-reach + span * k / (CLEAR_SWEEP - 1), True, True))
     frames.append(frame(-10000.0, True, True))   # hold: lit letters, no glow
-    save(table(frames), "level-clear-table-400-32.png")
+    save(table(frames), name + "-table-400-32.png")
 
 def rounded_bar(y0, y1):
     """A 48 px wide bar from row y0 to y1 with its four corner pixels cut off."""
@@ -386,17 +385,6 @@ def make_gameover():
     save(img, "gameover.png")
 
 
-def make_win():
-    """The row is gone but for scattered pieces; the ball is above it."""
-    img = Image.new("RGBA", (400, 240), BLACK)
-    row_of_bricks(img, 80, gaps=(1, 2, 3, 4, 5))
-    for x, y, s in ((150, 70, 3), (166, 92, 2), (182, 66, 2), (205, 96, 3), (222, 72, 2),
-                    (240, 90, 1), (175, 100, 1), (230, 62, 1), (194, 86, 2)):
-        fill(img, x, y, x + s - 1, y + s - 1)
-    img.alpha_composite(round_ball(), (197, 40))
-    save(img, "win.png")
-
-
 def make_title():
     """The author's title picture, unchanged."""
     out = Image.open(TITLE).convert("RGBA")
@@ -439,11 +427,11 @@ def main():
     make_capsule()
     make_particles()
     make_banners(glyphs)
-    make_level_clear(glyphs)
+    make_lasting_banner(glyphs, "LEVEL CLEAR", "level-clear")
+    make_lasting_banner(glyphs, "YOU WIN", "you-win")
     make_crank_prompt()
     make_scorebar()
     make_gameover()
-    make_win()
     title = make_title()
     make_launcher(glyphs, title)
 

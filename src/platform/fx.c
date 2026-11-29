@@ -122,6 +122,32 @@ static void burst(float x, float y, int n)
 		spawn_particle(x, y, group);
 }
 
+// A firework: particles flying out in every direction from (x, y).
+static void firework(float x, float y)
+{
+	int group = next_group;
+	next_group = (next_group + 1) % PARTICLE_GROUPS;
+	for (int i = 0; i < FX_FIREWORK_PARTICLES; i++) {
+		Particle* p = &particles[next_particle];
+		next_particle = (next_particle + 1) % MAX_PARTICLES;
+		p->active = true;
+		p->group = group;
+		p->x = x;
+		p->y = y;
+		p->vx = rng_range(-3.0f, 3.0f);
+		p->vy = rng_range(-3.5f, 1.5f);
+		p->size = 2;
+		p->life = FX_PARTICLE_LIFE + 5 - (int)(rng_next() % 6u);
+	}
+}
+
+// Where the YOU WIN fireworks go off, in turn: around the banner and the text.
+static const float FIREWORK_SPOTS[][2] = {
+	{ 70.0f, 50.0f }, { 330.0f, 60.0f }, { 200.0f, 30.0f }, { 110.0f, 150.0f },
+	{ 300.0f, 165.0f }, { 50.0f, 110.0f }, { 350.0f, 120.0f }, { 200.0f, 200.0f },
+};
+#define FIREWORK_SPOT_COUNT ((int)(sizeof(FIREWORK_SPOTS) / sizeof(FIREWORK_SPOTS[0])))
+
 static void update_particles(bool stress)
 {
 	int active = 0;
@@ -258,6 +284,12 @@ static const int SHAKE_DY[FX_SHAKE_FRAMES] = { -FX_SHAKE_PX / 2, FX_SHAKE_PX, -F
 void fx_frame(const Game* game, const EventList* events)
 {
 	bool frozen = game->state == STATE_PAUSED;
+
+	// YOU WIN: fireworks on a steady beat (sfx.c pops on the same frames).
+	if (game->state == STATE_WIN && game->state_timer % WIN_FIREWORK_EVERY == 0) {
+		int spot = game->state_timer / WIN_FIREWORK_EVERY % FIREWORK_SPOT_COUNT;
+		firework(FIREWORK_SPOTS[spot][0], FIREWORK_SPOTS[spot][1]);
+	}
 
 	// 1. Advance running effects.
 	if (!frozen) {

@@ -1,6 +1,7 @@
 # Build products
 build/
 build-debug/
+build-promo/
 *.pdx
 Source/pdex.elf
 Source/pdex.dylib
