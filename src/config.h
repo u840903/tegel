@@ -128,6 +128,14 @@
 #define VOICE_ECHO_PCT      25
 #define VOICE_ECHO_MS       130
 
+// Music (src/platform/music.c; songs arranged in the Klang Studio)
+#define MUSIC_VOLUME        0.5f  // music channel volume; the voice plays on the default channel at full volume
+#define SFX_VOLUME          0.6f  // sound effects channel volume (paddle, brick, explosion)
+#define MUSIC_LEAD_FRAMES   2     // state changes are applied this many frames before the bar line
+#define MUSIC_FAST_SPEED    4.0f  // ball speed (px/frame) from which Play counts as "Fast ball"
+#define MUSIC_FAST_BALLS    3     // or this many balls in play
+#define MUSIC_LAST_BRICKS   6     // bricks left at or below which Play counts as "Last brick"
+
 // Pool sizes
 #define MAX_BALLS           9     // every ball splits in 3: 1 -> 3 -> 9
 #define MAX_CAPSULES        16    // falling at once; a level may hold at most this many capsule bricks (any kind)
