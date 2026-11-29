@@ -1175,7 +1175,17 @@ void render_sync(const Game* game)
 
 	camera_sync(game);
 	bench_mark(BENCH_SYNC);
-	dirty_flush();   // last frame's overlay areas and this frame's brick cells, as bands
+	// Last frame's overlay areas and this frame's brick cells, as bands. In
+	// Serve and Play they are repainted straight from the brick layer; with a
+	// screen, the camera or no byte-copy art, the sprite system repaints them.
+	if (bricks_blit && !cam_on && (game->state == STATE_PLAY || game->state == STATE_SERVE)) {
+		int half = (FX_SQUASH_W > (int)PADDLE_W ? FX_SQUASH_W : (int)PADDLE_W) / 2 + 1;
+		LCDRect paddle = { (int)game->paddle.x - half, (int)game->paddle.x + half,
+		                   (int)(PADDLE_Y - PADDLE_H / 2.0f) - 2, (int)(PADDLE_Y + PADDLE_H / 2.0f) + 2 };
+		dirty_flush_from_layer(brick_layer, (int)SCOREBAR_H, paddle);
+	} else {
+		dirty_flush();
+	}
 	pd->sprite->updateAndDrawSprites();
 	bench_mark(BENCH_SPRITES);
 	blit_begin();

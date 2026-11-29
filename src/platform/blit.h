@@ -39,6 +39,14 @@ void blit_end(void);
 void dirty_add(LCDRect r);
 void dirty_flush(void);
 
+// In play the bands are repainted straight from the opaque, screen-sized
+// brick layer instead (a byte copy per row: the layer and the screen share
+// byte boundaries), before the sprites draw. Rows above `keep_above` (the
+// score bar) are left alone; dirty_flushed_above still reports them. A band
+// that touches `protect` (the paddle sprite) also marks it dirty, so the
+// sprite system redraws the paddle over the repaint.
+void dirty_flush_from_layer(LCDBitmap* layer, int keep_above, LCDRect protect);
+
 // Draw at (x, y), clipped to the screen.
 void blit_draw(const Blit* b, int x, int y);
 

@@ -37,6 +37,48 @@ void dirty_add(LCDRect r)
 	}
 }
 
+void dirty_flush_from_layer(LCDBitmap* layer, int keep_above, LCDRect protect)
+{
+	uint8_t* fb = pd->graphics->getFrame();
+	int w, h, rowbytes;
+	uint8_t* mask;
+	uint8_t* data;
+	pd->graphics->getBitmapData(layer, &w, &h, &rowbytes, &mask, &data);
+	int top_row = LCD_ROWS, bottom_row = -1;
+	bool touches_protect = false;
+	flushed_top = LCD_ROWS;
+	for (int b = 0; b < DIRTY_BANDS; b++) {
+		if (!band_used[b])
+			continue;
+		band_used[b] = false;
+		if (band_top[b] < flushed_top)
+			flushed_top = band_top[b];
+		int top = band_top[b] > keep_above ? band_top[b] : keep_above;
+		int bottom = band_bottom[b] < h ? band_bottom[b] : h;
+		int b0 = band_left[b] / 8;
+		int b1 = (band_right[b] + 7) / 8;
+		if (b1 > VISIBLE_BYTES) b1 = VISIBLE_BYTES;
+		if (b1 > rowbytes) b1 = rowbytes;
+		for (int y = top; y < bottom; y++) {
+			const uint8_t* src = data + y * rowbytes;
+			uint8_t* dst = fb + y * LCD_ROWSIZE;
+			for (int k = b0; k < b1; k++)
+				dst[k] = src[k];
+		}
+		if (bottom > top) {
+			if (top < top_row) top_row = top;
+			if (bottom - 1 > bottom_row) bottom_row = bottom - 1;
+		}
+		if (band_left[b] < protect.right && band_right[b] > protect.left && band_top[b] < protect.bottom &&
+		    band_bottom[b] > protect.top)
+			touches_protect = true;
+	}
+	if (bottom_row >= top_row)
+		pd->graphics->markUpdatedRows(top_row, bottom_row);
+	if (touches_protect)
+		pd->sprite->addDirtyRect(protect);
+}
+
 bool dirty_flushed_above(int rows)
 {
 	return flushed_top < rows;
