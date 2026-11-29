@@ -69,6 +69,12 @@ void physics_enforce_min_vy(Ball* ball, float speed);
 // MAX_BALLS).
 bool game_spawn_multiball(Game* game);
 
+// Fireball: break the brick at (row, col) and every living brick among the 8
+// around it, row by row and left to right, without events of their own. Pushes
+// one EVENT_EXPLOSION at the centre with the mask of the cells that broke.
+// Bricks broken this way never explode in turn.
+void explode(Game* game, int row, int col, EventList* events);
+
 // Move the falling capsules. Writes the kind of each capsule the paddle caught
 // this frame to caught[], in slot order, and returns how many. A capsule with
 // POWER_NONE is removed when it touches the paddle but not reported.

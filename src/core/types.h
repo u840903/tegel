@@ -26,6 +26,7 @@ typedef struct {
 typedef struct {
 	float x, y;    // centre
 	float vx, vy;  // px/frame; length equals the game speed
+	bool fire;     // burning for this trip (until its next paddle bounce)
 } Ball;
 
 typedef struct {
@@ -61,11 +62,15 @@ typedef enum {
 	EVENT_LIFE_LOST,
 	EVENT_GAME_ENDED,
 	EVENT_CAPSULE_CAUGHT,   // at (paddle x, paddle y)
+	EVENT_EXPLOSION,        // at the centre brick; cells says which broke
 } EventType;
 
 typedef struct {
 	EventType type;
 	float x, y;
+	// EVENT_EXPLOSION: the cells that broke, bit (dr+1)*3 + (dc+1) for row
+	// offset dr and column offset dc from the centre. 0 for other events.
+	uint16_t cells;
 } Event;
 
 typedef struct {
@@ -73,6 +78,14 @@ typedef struct {
 	int count;
 	int dropped;
 } EventList;
+
+// Power-up state carried by the paddle. See docs/designs/powerups.md.
+// Every field here is in the checksum: when adding one, add it to mix_powers
+// (core/replay_format.c) and to test_checksum_covers_powers (tests/test_replay.c).
+// Covered now: fire_charges, and Ball.fire.
+typedef struct {
+	int fire_charges;   // 0..MAX_CHARGES
+} Powers;
 
 typedef enum {
 	STATE_TITLE,
@@ -102,6 +115,7 @@ typedef struct {
 	int bricks_left;
 	int bricks_broken;
 	Capsule capsules[MAX_CAPSULES];   // slots; any number may fall at once
+	Powers powers;
 
 	int score;
 	int high_score;
@@ -115,16 +129,19 @@ static inline void events_clear(EventList* list)
 	list->count = 0;
 }
 
-static inline void events_push(EventList* list, EventType type, float x, float y)
+static inline void events_push_cells(EventList* list, EventType type, float x, float y, uint16_t cells)
 {
 	if (list->count >= MAX_EVENTS) {
 		list->dropped++;
 		return;
 	}
-	list->items[list->count].type = type;
-	list->items[list->count].x = x;
-	list->items[list->count].y = y;
+	list->items[list->count] = (Event){ type, x, y, cells };
 	list->count++;
+}
+
+static inline void events_push(EventList* list, EventType type, float x, float y)
+{
+	events_push_cells(list, type, x, y, 0);
 }
 
 #endif

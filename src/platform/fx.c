@@ -108,9 +108,14 @@ static void spawn_particle(float x, float y, int group)
 	p->life = FX_PARTICLE_LIFE - (int)(rng_next() % 5u);
 }
 
-static void burst(float x, float y)
+// A broken brick's particle count: FX_PARTICLES_MIN..FX_PARTICLES_MAX.
+static int brick_particles(void)
 {
-	int n = FX_PARTICLES_MIN + (int)(rng_next() % (uint32_t)(FX_PARTICLES_MAX - FX_PARTICLES_MIN + 1));
+	return FX_PARTICLES_MIN + (int)(rng_next() % (uint32_t)(FX_PARTICLES_MAX - FX_PARTICLES_MIN + 1));
+}
+
+static void burst(float x, float y, int n)
+{
 	int group = next_group;
 	next_group = (next_group + 1) % PARTICLE_GROUPS;
 	for (int i = 0; i < n; i++)
@@ -136,7 +141,7 @@ static void update_particles(bool stress)
 	while (stress && active <= MAX_PARTICLES - FX_PARTICLES_MAX) {
 		int col = (int)(rng_next() % BRICK_COLS);
 		int row = (int)(rng_next() % BRICK_ROWS);
-		burst(brick_center_x(col), brick_center_y(row));
+		burst(brick_center_x(col), brick_center_y(row), brick_particles());
 		active += FX_PARTICLES_MIN;   // at least this many were added
 	}
 }
@@ -261,7 +266,22 @@ void fx_frame(const Game* game, const EventList* events)
 			int row, col;
 			if (brick_at(e->x, e->y, &row, &col))
 				brick_flash[row][col] = FX_FLASH_FRAMES;
-			burst(e->x, e->y);
+			burst(e->x, e->y, brick_particles());
+			if (!reduce_flashing)
+				shake_timer = FX_SHAKE_FRAMES;
+			break;
+		}
+		case EVENT_EXPLOSION: {
+			// Flash exactly the cells that broke (bit (dr+1)*3 + (dc+1)).
+			int row, col;
+			if (brick_at(e->x, e->y, &row, &col))
+				for (int bit = 0; bit < 9; bit++) {
+					int r = row + bit / 3 - 1;
+					int c = col + bit % 3 - 1;
+					if ((e->cells & (1u << bit)) && r >= 0 && r < BRICK_ROWS && c >= 0 && c < BRICK_COLS)
+						brick_flash[r][c] = FX_FLASH_FRAMES;
+				}
+			burst(e->x, e->y, FX_EXPLOSION_PARTICLES);
 			if (!reduce_flashing)
 				shake_timer = FX_SHAKE_FRAMES;
 			break;

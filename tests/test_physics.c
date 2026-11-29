@@ -1,6 +1,8 @@
 // Mac tests for paddle and ball physics (Goals 2 and 4).
 #include "test.h"
 
+#include <string.h>
+
 #include "core/game.h"
 #include "core/physics.h"
 
@@ -152,7 +154,7 @@ static void test_ball_moving_up_passes_paddle(void)
 
 static void test_min_vertical_speed(void)
 {
-	Ball b = { 0.0f, 0.0f, 2.49f, 0.05f };
+	Ball b = { 0.0f, 0.0f, 2.49f, 0.05f, false };
 	physics_enforce_min_vy(&b, 2.5f);
 	CHECK(b.vy >= MIN_VY_RATIO * 2.5f - 0.0001f);
 	CHECK(b.vx > 0.0f);
@@ -242,8 +244,93 @@ static void test_settings_apply_immediately_in_serve(void)
 	CHECK(g.settings.sensitivity == 2);
 }
 
+// A grid with every brick alive and plain, for explosion tests.
+static void full_grid(Game* g)
+{
+	memset(g, 0, sizeof(*g));
+	for (int r = 0; r < BRICK_ROWS; r++)
+		for (int c = 0; c < BRICK_COLS; c++)
+			g->bricks[r][c] = (Brick){ true, POWER_NONE };
+	g->bricks_left = BRICK_ROWS * BRICK_COLS;
+}
+
+static int count_type(const EventList* ev, EventType type)
+{
+	int n = 0;
+	for (int i = 0; i < ev->count; i++)
+		if (ev->items[i].type == type)
+			n++;
+	return n;
+}
+
+static void test_explode(void)
+{
+	Game g;
+	EventList ev = { 0 };
+
+	// The 3x3 block breaks, scored and counted, with one explosion event.
+	full_grid(&g);
+	g.bricks[3][5].alive = false;   // already empty: not in the mask
+	g.bricks_left--;
+	g.bricks[2][4].power = POWER_MULTIBALL;
+	explode(&g, 3, 4, &ev);
+	for (int r = 2; r <= 4; r++)
+		for (int c = 3; c <= 5; c++)
+			CHECK(!g.bricks[r][c].alive);
+	CHECK(g.bricks[1][4].alive && g.bricks[5][4].alive && g.bricks[3][2].alive && g.bricks[3][6].alive);
+	CHECK(g.bricks_broken == 8);
+	CHECK(g.score == 8 * POINTS_BRICK);
+	CHECK(g.bricks_left == BRICK_ROWS * BRICK_COLS - 9);
+	CHECK(ev.count == 1);
+	CHECK(count_type(&ev, EVENT_EXPLOSION) == 1);
+	CHECK(count_type(&ev, EVENT_BRICK_BROKEN) == 0);
+	CHECK(ev.items[0].x == brick_center_x(4) && ev.items[0].y == brick_center_y(3));
+	CHECK(ev.items[0].cells == (0x1FF & ~(1u << (1 * 3 + 2))));
+	// The capsule brick in the blast dropped its capsule.
+	CHECK(g.capsules[0].active && g.capsules[0].power == POWER_MULTIBALL);
+	CHECK(g.capsules[0].x == brick_center_x(4) && g.capsules[0].y == brick_center_y(2));
+
+	// No chain: a second explosion next to it breaks only its own block.
+	ev.count = 0;
+	explode(&g, 3, 6, &ev);
+	CHECK(g.bricks_broken == 8 + 6);
+	CHECK(g.bricks[3][7].alive == false && g.bricks[3][8].alive);
+
+	// Corner: only the cells inside the grid.
+	full_grid(&g);
+	ev.count = 0;
+	explode(&g, 0, 0, &ev);
+	CHECK(g.bricks_broken == 4);
+	CHECK(ev.items[0].cells == ((1u << 4) | (1u << 5) | (1u << 7) | (1u << 8)));
+	full_grid(&g);
+	ev.count = 0;
+	explode(&g, BRICK_ROWS - 1, BRICK_COLS - 1, &ev);
+	CHECK(g.bricks_broken == 4);
+	CHECK(ev.items[0].cells == ((1u << 0) | (1u << 1) | (1u << 3) | (1u << 4)));
+}
+
+// A burning ball explodes the brick it hits and still bounces off it.
+static void test_fire_ball_hits_brick(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	full_grid(&g);
+	g.speed = BALL_SPEED_START;
+	g.paddle.x = SCREEN_W / 2.0f;
+	g.ball_count = 1;
+	g.balls[0] = (Ball){ brick_center_x(5), brick_center_y(BRICK_ROWS - 1) + BRICK_H, 0.0f, -g.speed, true };
+	for (int i = 0; i < 10 && g.bricks_broken == 0; i++)
+		ball_step(&g, 0, &ev);
+	CHECK(g.bricks_broken == 6);   // bottom row: the hit brick, its 2 neighbours and the 3 above
+	CHECK(count_type(&ev, EVENT_EXPLOSION) == 1);
+	CHECK(g.balls[0].vy > 0.0f);
+	CHECK(g.balls[0].fire);   // still burning until the paddle
+}
+
 void test_physics(void)
 {
+	test_explode();
+	test_fire_ball_hits_brick();
 	test_crank_sensitivity();
 	test_crank_boost();
 	test_crank_clamps_at_walls();

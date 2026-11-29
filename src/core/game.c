@@ -21,11 +21,20 @@ static void place_ball_on_paddle(Game* game)
 	ball->vy = 0.0f;
 }
 
+// Clear every power-up: charges and each ball's effects.
+static void powers_reset(Game* game)
+{
+	game->powers = (Powers){ 0 };
+	for (int i = 0; i < MAX_BALLS; i++)
+		game->balls[i].fire = false;
+}
+
 static void enter_serve(Game* game)
 {
 	game->settings = game->menu_settings;   // settings snapshot
 	game->ball_count = 1;
 	capsules_clear(game);
+	powers_reset(game);
 	place_ball_on_paddle(game);
 	enter_state(game, STATE_SERVE);
 }
@@ -134,8 +143,9 @@ static void start_stress(Game* game)
 }
 
 // Apply each capsule caught this frame, in slot order. Multiball splits every
-// ball, or gives points at the ball cap. Fireball, Thru and Laser only send
-// the catch event until their own milestones (docs/designs/powerups.md).
+// ball, or gives points at the ball cap. Fireball adds a charge to the paddle,
+// or gives points at MAX_CHARGES. Thru and Laser only send the catch event
+// until their own milestones (docs/designs/powerups.md).
 static void catch_capsules(Game* game, EventList* events)
 {
 	uint8_t caught[MAX_CAPSULES];
@@ -145,7 +155,13 @@ static void catch_capsules(Game* game, EventList* events)
 		switch (caught[i]) {
 		case POWER_MULTIBALL:
 			if (!game_spawn_multiball(game) && game->ball_count >= MAX_BALLS)
-				game->score += CAPSULE_CAP_POINTS;   // already at the ball cap
+				game->score += POWER_CAP_POINTS;   // already at the ball cap
+			break;
+		case POWER_FIRE:
+			if (game->powers.fire_charges < MAX_CHARGES)
+				game->powers.fire_charges++;
+			else
+				game->score += POWER_CAP_POINTS;
 			break;
 		default:
 			break;
@@ -179,8 +195,16 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 		// Leaving Stress in the menu ends the scene.
 		game->ball_count = 0;
 		capsules_clear(game);
+		powers_reset(game);
 		enter_state(game, STATE_TITLE);
 		return;
+	}
+
+	if (stress) {
+		// Stress tops up: every ball burns and the charges are full.
+		for (int i = 0; i < game->ball_count; i++)
+			game->balls[i].fire = true;
+		game->powers.fire_charges = MAX_CHARGES;
 	}
 
 	paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);

@@ -134,7 +134,38 @@ def round_ball():
 
 
 def make_ball():
-    save(round_ball(), "ball.png")
+    """Ball looks, 7x7: 0 plain, 1 burning (spiky), 2 Thru (a ring),
+    3 burning with Thru (a spiky ring)."""
+    fire = img_from(["#..#..#",
+                     ".#####.",
+                     ".#####.",
+                     "#######",
+                     ".#####.",
+                     ".#####.",
+                     "#..#..#"], 7, 7)
+    thru = img_from(["  ###  ",
+                     " #   # ",
+                     "#     #",
+                     "#     #",
+                     "#     #",
+                     " #   # ",
+                     "  ###  "], 7, 7)
+    both = img_from(["#..#..#",
+                     ".#####.",
+                     ".#   #.",
+                     "##   ##",
+                     ".#   #.",
+                     ".#####.",
+                     "#..#..#"], 7, 7)
+    save(table([round_ball(), fire, thru, both]), "ball-table-7-7.png")
+
+
+def make_power_marks():
+    """Charge marks shown above the paddle, as small letters like the
+    capsules: 0 F (fire), 1 T (Thru)."""
+    f = img_from(["###", "#  ", "## ", "#  ", "#  "], 3, 5)
+    t = img_from(["###", " # ", " # ", " # ", " # "], 3, 5)
+    save(table([f, t]), "power-marks-table-3-5.png")
 
 
 def rounded_bar(y0, y1):
@@ -273,6 +304,7 @@ def main():
     glyphs = font_glyphs()
     make_bricks()
     make_ball()
+    make_power_marks()
     make_paddle()
     make_capsule()
     make_particles()

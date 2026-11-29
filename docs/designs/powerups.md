@@ -100,9 +100,9 @@ Three constraints shape the answer:
 ### CUJ 1: Fireball
 
 *   **Given**: A game is in Play on Level 1.
-*   **When**: The ball breaks an `F` capsule brick, the player catches the falling flame capsule with the paddle, and a ball then bounces off the paddle.
+*   **When**: The ball breaks an `F` capsule brick, the player catches the falling F capsule with the paddle, and a ball then bounces off the paddle.
 *   **Then**:
-    *   When the capsule is caught, a flame mark appears above the paddle.
+    *   When the capsule is caught, an F mark appears above the paddle.
     *   When the next ball bounces off the paddle, the mark disappears and that ball looks like it is burning.
     *   The first brick that ball hits explodes, together with up to 8 neighbouring bricks: the broken bricks flash, one large burst of particles flies out, and the screen shakes.
     *   The ball keeps bouncing and exploding bricks until it bounces off the paddle again. Then it is a plain ball.
@@ -274,7 +274,7 @@ The platform draws everything from the game state, through the existing overlay 
 *   **Capsules.** 16×8 instead of 12×6: a solid white capsule with rounded corners and a black letter, **M** multiball, **F** Fireball, **T** Thru, **L** Laser. (The author chose letters over symbols after seeing the first M7 build, 2026-11-29.)
 
     The catch area in the core grows to 16×8 as well, so what you see is what catches. This also makes every capsule, multiball included, a little easier to catch than today.
-*   **The paddle.** One small mark per waiting charge, in a row above the paddle: a flame per fire charge, an arrow per Thru charge. 1–3 marks show how many charges wait. With Laser, a short cannon sits at each end and blinks during the last second.
+*   **The paddle.** One small mark per waiting charge, in a row above the paddle's left end (the ball rests at its centre): a small F per fire charge, a small T per Thru charge, matching the capsule letters. 1–3 marks show how many charges wait. With Laser, a short cannon sits at each end and blinks during the last second.
 *   **Balls.** Four looks, all 7×7: plain, burning, Thru, and burning with Thru.
 *   **Shots.** Thin 1×6 white lines.
 *   **Explosion.** Each broken cell flashes, one burst of 12 particles flies out from the centre (instead of one burst per brick), and the screen shakes as it does today for a broken brick. The shake respects Reduce Flashing, the Playdate's accessibility setting, as today.
@@ -617,7 +617,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 #### 51. `src/platform/render.c` (Modify)
 
 *   **Ball looks.** Load `images/ball` as a 4-frame table (`ball-table-7-7.png`): 0 plain, 1 fire, 2 Thru, 3 fire and Thru. `render_overlay` picks the frame from the ball's flags. If the table is missing, all balls use the plain ball.
-*   **Paddle marks.** In `render_overlay`, draw one flame mark per fire charge (`images/power-marks`, a 2-frame table `power-marks-table-5-4.png`: 0 flame, 1 arrow), in a row centred just above the paddle. Each mark gets its own `addDirtyRect`, so it leaves no trail as the paddle moves. If the table is missing, the marks are small filled squares.
+*   **Paddle marks.** In `render_overlay`, draw one mark per fire charge (`images/power-marks`, a 2-frame table `power-marks-table-3-5.png`: 0 F, 1 T), in a row just above the paddle's left end. Each mark gets its own `addDirtyRect`, so it leaves no trail as the paddle moves. If the table is missing, the marks are small filled squares.
 
 #### 52. `src/platform/fx.c` (Modify)
 
@@ -631,7 +631,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 #### 53. `tools/make_art.py`, `Source/images/` (Modify)
 
 *   `make_ball` writes `ball-table-7-7.png` with `table()`. Frame 0 is the existing `round_ball()`, which stays, because `make_gameover` and `make_win` use it. Frames 1–3 are drawn with `img_from()`.
-*   A new `make_power_marks` writes `power-marks-table-5-4.png`: a small flame and a small arrow. It is called from `main()`.
+*   A new `make_power_marks` writes `power-marks-table-3-5.png`: a small F and a small T. It is called from `main()`.
 *   Delete `ball.png`.
 
 #### 54. `tools/replay.c` (Modify)
@@ -661,7 +661,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 
 *   **Claude checks:** `make` passes. In the Simulator, Fireball behaves as in CUJ 1.
 *   **Author checks on the device:**
-    *   Catch an `F` capsule. Do you see the flame mark above the paddle?
+    *   Catch an `F` capsule. Do you see the F mark above the paddle?
     *   Does the next ball look like it is burning, and does it explode bricks until it returns to the paddle?
     *   After a multiball catch, is only one ball burning?
     *   After you lose a life, does the next serve start plain (CUJ 5)?
@@ -681,7 +681,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 
 #### 57. `src/platform/render.c` (Modify)
 
-*   One arrow mark per Thru charge, in the same row after the flames.
+*   One T mark per Thru charge, in the same row after the F marks.
 *   Ball frames 2 and 3 are already in the table from M8.
 
 #### 58. Tests (Modify)
@@ -702,7 +702,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 
 *   **Claude checks:** `make` passes. In the Simulator, Thru behaves as in CUJ 2.
 *   **Author checks on the device:**
-    *   Catch a `T` capsule. Do you see the arrow mark?
+    *   Catch a `T` capsule. Do you see the T mark?
     *   Does the next ball tunnel through the bricks without bouncing, up and back down?
     *   With both Fireball and Thru, do you get a path of explosions?
     *   Does it clear too much? (That is the open question; the fallback is a brick limit.)

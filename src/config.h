@@ -48,7 +48,8 @@
 #define START_LIVES         3
 #define POINTS_BRICK        10
 #define LIFE_BONUS          500
-#define CAPSULE_CAP_POINTS  100
+#define POWER_CAP_POINTS    100   // a catch at the cap: 9 balls, or 3 charges
+#define MAX_CHARGES         3     // fire charges waiting on the paddle
 
 // Capsule (px, px/frame). Used from M5.
 #define CAPSULE_W           16.0f
@@ -72,6 +73,7 @@
 #define FX_SQUASH_H           4
 #define FX_TRAIL_LEN          3     // trail positions per ball
 #define FX_INVERT_FRAMES      2     // whole screen inverted on a lost life
+#define FX_EXPLOSION_PARTICLES 12   // one burst per explosion
 
 // Pool sizes
 #define MAX_BALLS           9     // every ball splits in 3: 1 -> 3 -> 9

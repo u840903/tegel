@@ -19,7 +19,10 @@ static LCDFont* font;
 
 static LCDSprite* paddle_sprite;
 // Balls are drawn straight onto the frame after the sprites (see draw_balls).
-static LCDBitmap* ball_bitmap;
+// Ball looks, indexed by fire | thru << 1. Without art all four are the plain ball.
+static LCDBitmap* ball_bitmaps[4];
+// Charge marks above the paddle (table frames: 0 fire, 1 Thru). NULL = small squares.
+static LCDBitmap* fire_mark_bitmap;
 // All bricks live in one screen-sized bitmap shown by one opaque sprite.
 // A cell is redrawn only when it changes. (Design §14 fallback: 128 brick
 // sprites made every moving sprite's dirty area check all of them.)
@@ -345,9 +348,12 @@ void render_init(LCDFont* game_font)
 	paddle_sprite = make_sprite(paddle_bitmap, Z_PADDLE);
 	last_paddle_image = paddle_bitmap;
 
-	ball_bitmap = art_load("images/ball");
-	if (ball_bitmap == NULL)
-		ball_bitmap = make_ball_bitmap();
+	LCDBitmapTable* ball_table = art_load_table("images/ball", 4);
+	LCDBitmap* plain_ball = ball_table == NULL ? make_ball_bitmap() : NULL;
+	for (int k = 0; k < 4; k++)
+		ball_bitmaps[k] = ball_table != NULL ? pd->graphics->getTableBitmap(ball_table, k) : plain_ball;
+	LCDBitmapTable* marks = art_load_table("images/power-marks", 2);
+	fire_mark_bitmap = marks != NULL ? pd->graphics->getTableBitmap(marks, 0) : NULL;
 
 	brick_table = art_load_table("images/brick", 2);
 	if (brick_table != NULL) {
@@ -442,10 +448,29 @@ static void sync_paddle(const Game* game)
 // next frame. One rect covers a ball and its trail. Sprites cost far more on
 // the device (see the design, §10). The overlay shows only while no message
 // box or full-screen art is up.
+// One mark per waiting charge, in a row above the paddle's left end (the ball
+// rests at its centre in Serve). Each mark is its own dirty rect.
+enum { MARK_W = 3, MARK_H = 5, MARK_STEP = 5, MARK_GAP = 2 };
+
+static void draw_power_marks(const Game* game)
+{
+	int x = (int)(game->paddle.x - PADDLE_W / 2.0f) + 2;
+	int y = (int)(PADDLE_Y - PADDLE_H / 2.0f) - MARK_GAP - MARK_H;
+	for (int i = 0; i < game->powers.fire_charges; i++, x += MARK_STEP) {
+		if (fire_mark_bitmap != NULL)
+			pd->graphics->drawBitmap(fire_mark_bitmap, x, y, kBitmapUnflipped);
+		else
+			pd->graphics->fillRect(x, y, MARK_W, MARK_H, kColorWhite);
+		pd->sprite->addDirtyRect((LCDRect){ x, x + MARK_W, y, y + MARK_H });
+	}
+}
+
 static void render_overlay(const Game* game)
 {
 	if (state_has_screen(game->state))
 		return;
+
+	draw_power_marks(game);
 
 	for (int i = 0; i < MAX_CAPSULES; i++) {
 		const Capsule* c = &game->capsules[i];
@@ -463,7 +488,7 @@ static void render_overlay(const Game* game)
 		int x = (int)game->balls[i].x - (int)BALL_R;
 		int y = (int)game->balls[i].y - (int)BALL_R;
 		LCDRect area = fx_draw_trail(i, (LCDRect){ x, x + size, y, y + size });
-		pd->graphics->drawBitmap(ball_bitmap, x, y, kBitmapUnflipped);
+		pd->graphics->drawBitmap(ball_bitmaps[game->balls[i].fire ? 1 : 0], x, y, kBitmapUnflipped);
 		pd->sprite->addDirtyRect(area);
 	}
 

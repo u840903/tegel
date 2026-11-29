@@ -40,6 +40,11 @@ static uint32_t mix_settings(uint32_t h, const Settings* s)
 	return mix(h, s->stress);
 }
 
+static uint32_t mix_powers(uint32_t h, const Powers* p)
+{
+	return mix(h, (uint32_t)p->fire_charges);
+}
+
 uint32_t game_checksum(const Game* g)
 {
 	uint32_t h = 2166136261u;
@@ -55,6 +60,7 @@ uint32_t game_checksum(const Game* g)
 		h = mix_float(h, g->balls[i].y);
 		h = mix_float(h, g->balls[i].vx);
 		h = mix_float(h, g->balls[i].vy);
+		h = mix(h, g->balls[i].fire);
 	}
 	h = mix_float(h, g->speed);
 	for (int r = 0; r < BRICK_ROWS; r++)
@@ -70,6 +76,7 @@ uint32_t game_checksum(const Game* g)
 		h = mix_float(h, g->capsules[i].y);
 		h = mix(h, g->capsules[i].power);
 	}
+	h = mix_powers(h, &g->powers);
 	h = mix(h, (uint32_t)g->score);
 	h = mix(h, (uint32_t)g->high_score);
 	h = mix(h, g->new_high_score);

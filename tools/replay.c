@@ -36,6 +36,7 @@ static const char* event_name(EventType t)
 	case EVENT_LIFE_LOST: return "LifeLost";
 	case EVENT_GAME_ENDED: return "GameEnded";
 	case EVENT_CAPSULE_CAUGHT: return "CapsuleCaught";
+	case EVENT_EXPLOSION: return "Explosion";
 	}
 	return "?";
 }
@@ -73,8 +74,10 @@ static void print_state(const Game* g, uint32_t frame)
 	print_settings(&g->settings);
 	printf("\nspeed %.3f, paddle x %.3f\n", (double)g->speed, (double)g->paddle.x);
 	for (int i = 0; i < g->ball_count; i++)
-		printf("ball %d: x %.3f y %.3f vx %.4f vy %.4f\n", i, (double)g->balls[i].x,
-		       (double)g->balls[i].y, (double)g->balls[i].vx, (double)g->balls[i].vy);
+		printf("ball %d: x %.3f y %.3f vx %.4f vy %.4f%s\n", i, (double)g->balls[i].x,
+		       (double)g->balls[i].y, (double)g->balls[i].vx, (double)g->balls[i].vy,
+		       g->balls[i].fire ? " fire" : "");
+	printf("powers: fire charges %d\n", g->powers.fire_charges);
 	for (int i = 0; i < MAX_CAPSULES; i++)
 		if (g->capsules[i].active)
 			printf("capsule %d: %s at x %.1f y %.1f\n", i, power_name(g->capsules[i].power),
@@ -148,9 +151,13 @@ int main(int argc, char** argv)
 			printf("%6u  state %s -> %s\n", frame, state_name(last_state), state_name(game.state));
 			last_state = game.state;
 		}
-		for (int i = 0; i < events.count; i++)
-			printf("%6u  %s at (%.1f, %.1f)\n", frame, event_name(events.items[i].type),
-			       (double)events.items[i].x, (double)events.items[i].y);
+		for (int i = 0; i < events.count; i++) {
+			const Event* e = &events.items[i];
+			printf("%6u  %s at (%.1f, %.1f)", frame, event_name(e->type), (double)e->x, (double)e->y);
+			if (e->type == EVENT_EXPLOSION)
+				printf(", %d bricks", __builtin_popcount(e->cells));
+			putchar('\n');
+		}
 		if (events.dropped > 0) {
 			printf("%6u  %d events dropped (list full)\n", frame, events.dropped);
 			events.dropped = 0;

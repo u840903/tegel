@@ -220,6 +220,9 @@ static void test_stress_scene(void)
 	// Counted from the game, not from events: an explosion (M8) sends one event
 	// for up to 9 bricks.
 	CHECK(g.bricks_broken - broken_before > 100);
+	// Every ball burns.
+	for (int i = 0; i < g.ball_count; i++)
+		CHECK(g.balls[i].fire);
 	// Every kind is falling.
 	int kinds[POWER_KIND_COUNT] = { 0 };
 	for (int i = 0; i < MAX_CAPSULES; i++)
@@ -257,6 +260,16 @@ static void test_checksum_covers_powers(void)
 	t = g;
 	t.capsules[0].power = POWER_LASER;
 	CHECK(game_checksum(&t) != base);
+
+	t = g;
+	t.powers.fire_charges = 1;
+	CHECK(game_checksum(&t) != base);
+
+	t = g;
+	t.ball_count = 1;
+	uint32_t one_ball = game_checksum(&t);
+	t.balls[0].fire = true;
+	CHECK(game_checksum(&t) != one_ball);
 }
 
 void test_replay(void)
