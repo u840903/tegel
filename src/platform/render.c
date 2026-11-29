@@ -200,10 +200,10 @@ static LCDBitmap* make_capsule_bitmap(void)
 // ---- score bar --------------------------------------------------------------
 
 enum { LIFE_SIZE = 5, LIFE_STEP = 8, MAX_LIFE_SQUARES = 10 };
-// The score bar: five equal columns (the author's choice), each item centred
-// in its column: score, LEVEL n/m, lives, clock, best. BEST moves left only
-// if it would pass the right margin.
-enum { SLASH_W = 7, BAR_COLUMN_W = (int)SCREEN_W / 5, BAR_MARGIN = 8 };
+// The score bar (the author's choices): the score at the left edge, the clock
+// at the right edge, LEVEL n/m and the lives centred in the two middle
+// quarters. The best score is shown on the title, not here.
+enum { SLASH_W = 7, BAR_COLUMN_W = (int)SCREEN_W / 4, BAR_MARGIN = 8 };
 
 static int bar_column_x(int column, int width)
 {
@@ -263,12 +263,10 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 
 	if (scorebar_bitmap != NULL)
 		pd->graphics->drawBitmap(scorebar_bitmap, x, y, kBitmapUnflipped);
-	// Five equal columns: score, LEVEL n/m, lives, clock, best.
+	// Score at the left edge, LEVEL n/m and lives in the middle quarters, clock at the right edge.
 	int font_h = pd->graphics->getFontHeight(font);
 	int ty = y + ((int)SCOREBAR_H - 1 - font_h) / 2;
-	const char* score = text_int(shown_score, buf);
-	int sx = bar_column_x(0, text_width(score));
-	draw_text(score, x + (sx > BAR_MARGIN ? sx : BAR_MARGIN), ty);
+	draw_text(text_int(shown_score, buf), x + BAR_MARGIN, ty);
 
 	if (shown_level >= 0)
 		draw_level_count(shown_level + 1, LEVEL_COUNT,
@@ -283,16 +281,7 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 		pd->graphics->fillRect(lx + i * LIFE_STEP, ly, LIFE_SIZE, LIFE_SIZE, kColorWhite);
 
 	if (shown_seconds >= 0)
-		draw_clock(shown_seconds, x + bar_column_x(3, clock_width(shown_seconds)), ty, font_h);
-
-	char best[24] = "";
-	text_append(best, (int)sizeof(best), "BEST ");
-	text_append_int(best, (int)sizeof(best), shown_high);
-	int bw = text_width(best);
-	int bx = bar_column_x(4, bw);
-	if (bx + bw > (int)SCREEN_W - BAR_MARGIN)
-		bx = (int)SCREEN_W - BAR_MARGIN - bw;
-	draw_text(best, x + bx, ty);
+		draw_clock(shown_seconds, x + (int)SCREEN_W - BAR_MARGIN - clock_width(shown_seconds), ty, font_h);
 
 	if (scorebar_bitmap == NULL)
 		pd->graphics->fillRect(x, y + (int)SCOREBAR_H - 1, (int)SCREEN_W, 1, kColorWhite);
