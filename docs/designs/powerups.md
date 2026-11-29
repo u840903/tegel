@@ -92,7 +92,7 @@ Three constraints shape the answer:
 
 ## Open Questions
 
-*   **The capsule symbols.** A 16×8 capsule with a symbol per kind is planned (§9). Whether the four read apart at arm's length is only known on the device, at the M7 exam.
+*   **The capsule letters.** A 16×8 capsule with a letter per kind (§9). Whether the four read apart at arm's length is only known on the device, at the M7 exam.
 *   **Thru strength.** A Thru ball goes up through the bricks, bounces off the top wall and comes back down through them, breaking bricks both ways in one trip. Split copies don't inherit Thru (§3), so at most a few balls tunnel at once. If it still clears too much, the fallback is a fixed number of bricks per trip.
 
 ## Critical User Journeys (CUJs)
@@ -271,11 +271,7 @@ All new state is part of the game state:
 
 The platform draws everything from the game state, through the existing overlay (`render_overlay`), so nothing new becomes a sprite. `render_overlay` already draws nothing while a message box or full-screen art is up, so marks, cannons and shots show only in Serve and Play.
 
-*   **Capsules.** 16×8 instead of 12×6, a thin outlined box with one symbol per kind:
-    *   **Multiball:** three dots.
-    *   **Fireball:** a filled teardrop with a ragged top.
-    *   **Thru:** a hollow chevron on a thin shaft.
-    *   **Laser:** two vertical bars.
+*   **Capsules.** 16×8 instead of 12×6: a solid white capsule with rounded corners and a black letter, **M** multiball, **F** Fireball, **T** Thru, **L** Laser. (The author chose letters over symbols after seeing the first M7 build, 2026-11-29.)
 
     The catch area in the core grows to 16×8 as well, so what you see is what catches. This also makes every capsule, multiball included, a little easier to catch than today.
 *   **The paddle.** One small mark per waiting charge, in a row above the paddle: a flame per fire charge, an arrow per Thru charge. 1–3 marks show how many charges wait. With Laser, a short cannon sits at each end and blinks during the last second.
@@ -428,13 +424,11 @@ The cuts were: at most 4 particle bursts per frame, a shake that doesn't restart
 *   **Cons**: The Simulator and the device would look different. Problems would be harder to reproduce, and a frame is cut only after a slow frame has already happened.
 *   **Reason for Rejection**: The fallback in §10 uses a fixed count, which behaves the same everywhere. Changing the game rules by frame time was never an option, because it breaks replays.
 
-### Letters on the capsules
+### Symbols on the capsules
 
-*   **Pros**: The Arkanoid convention, and easy to learn.
-*   **Cons**:
-    *   An 8×8 letter fills a whole 16×8 capsule.
-    *   The planned later power-ups share first letters: Slow and Safety net (S), Expand and Extra life (E).
-*   **Reason for Rejection**: Four kinds can be told apart by simple shapes. Letters can come back with a bigger capsule if more kinds are added.
+*   **Pros**: Shapes (three dots, a flame, an arrow, two bars) say what the power-up does.
+*   **Cons**: At 16×8 the shapes were hard to tell apart, and the arrow and the flame read alike.
+*   **Reason for Rejection**: Built first in M7; the author chose letters (M, F, T, L) after seeing it. Later power-ups that share a first letter (Slow and Safety net, Expand and Extra life) will need another letter or a bigger capsule.
 
 ### Steering (push and pull the ball with the crank)
 
@@ -556,7 +550,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 
 #### 43. `tools/make_art.py`, `Source/images/` (Modify)
 
-*   `make_capsule` writes `capsule-table-16-8.png` using the existing `table()` and `img_from()` helpers. Each frame is a thin outlined 16×8 box with one symbol: three dots, a filled teardrop with a ragged top, a hollow chevron on a thin shaft, two vertical bars.
+*   `make_capsule` writes `capsule-table-16-8.png` using the existing `table()` and `img_from()` helpers. Each frame is a solid white 16×8 capsule with rounded corners and a black 6 px letter: M, F, T, L.
 *   Delete `capsule.png`.
 
 #### 44. `tools/replay.c` (Modify)

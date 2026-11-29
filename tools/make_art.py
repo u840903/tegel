@@ -155,39 +155,26 @@ def make_paddle():
 
 
 def make_capsule():
-    """Thin outlined 16x8 boxes, one symbol per power-up kind. Frame order
-    matches PowerKind: multiball (three dots), Fireball (a filled flame with a
-    ragged top), Thru (a hollow chevron on a thin shaft), Laser (two bars)."""
-    symbols = [
-        ["..............",
-         "..............",
-         "..##..##..##..",
-         "..##..##..##..",
-         "..............",
-         ".............."],
-        [".......#......",
-         ".....#.##.....",
-         ".....#####....",
-         ".....#####....",
-         "......###.....",
-         ".............."],
-        [".......#......",
-         "......#.#.....",
-         ".....#...#....",
-         ".......#......",
-         ".......#......",
-         ".......#......"],
-        ["..............",
-         "....##..##....",
-         "....##..##....",
-         "....##..##....",
-         "....##..##....",
-         ".............."],
+    """Solid white 16x8 capsules with rounded corners and a black letter, one
+    per power-up kind. Frame order matches PowerKind: M multiball, F Fireball,
+    T Thru, L Laser."""
+    letters = [
+        ["#...#", "##.##", "#.#.#", "#...#", "#...#", "#...#"],
+        ["####", "#...", "###.", "#...", "#...", "#..."],
+        ["#####", "..#..", "..#..", "..#..", "..#..", "..#.."],
+        ["#...", "#...", "#...", "#...", "#...", "####"],
     ]
     frames = []
-    for s in symbols:
-        rows = ["#" * 16] + ["#" + r + "#" for r in s] + ["#" * 16]
-        frames.append(img_from(rows, 16, 8))
+    for letter in letters:
+        rows = [list("#" * 16) for _ in range(8)]
+        for x, y in ((0, 0), (15, 0), (0, 7), (15, 7)):
+            rows[y][x] = " "   # round the corners
+        left = (16 - len(letter[0])) // 2
+        for y, line in enumerate(letter):
+            for x, c in enumerate(line):
+                if c == "#":
+                    rows[1 + y][left + x] = "."
+        frames.append(img_from(["".join(r) for r in rows], 16, 8))
     save(table(frames), "capsule-table-16-8.png")
 
 

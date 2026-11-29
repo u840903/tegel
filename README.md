@@ -15,8 +15,8 @@ Turn the crank to move the paddle. Break the bricks. Catch a falling capsule and
 - **Dock the crank:** pauses the game. Undock it to continue.
 - **Menu → Sensitivity:** how far the paddle moves per turn of the crank.
 - **Capsules:** a white brick drops a capsule. You see what it holds only when it falls:
-  - **Three dots (multiball):** every ball splits into three. With nine balls in play, it gives 100 points instead.
-  - **Flame, arrow, two bars:** Fireball, Thru and Laser. They are coming; for now catching them does nothing.
+  - **M (multiball):** every ball splits into three. With nine balls in play, it gives 100 points instead.
+  - **F, T, L:** Fireball, Thru and Laser. They are coming; for now catching them does nothing.
 - You lose a life only when the last ball is gone. The best score is saved on the Playdate.
 
 ## Build
