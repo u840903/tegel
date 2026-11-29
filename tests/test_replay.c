@@ -280,6 +280,22 @@ static void test_checksum_covers_powers(void)
 	CHECK(game_checksum(&t) != base);
 
 	t = g;
+	t.slow = 0.5f;
+	CHECK(game_checksum(&t) != base);
+	t = g;
+	t.finale_frames = 3;
+	CHECK(game_checksum(&t) != base);
+	t = g;
+	t.finale_row = 2;
+	CHECK(game_checksum(&t) != base);
+	t = g;
+	t.finale_col = 2;
+	CHECK(game_checksum(&t) != base);
+	t = g;
+	t.finale_hit = true;
+	CHECK(game_checksum(&t) != base);
+
+	t = g;
 	t.time_frames += 1;
 	CHECK(game_checksum(&t) != base);
 

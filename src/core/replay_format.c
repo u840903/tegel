@@ -88,6 +88,11 @@ uint32_t game_checksum(const Game* g)
 		h = mix(h, g->capsules[i].power);
 	}
 	h = mix_powers(h, &g->powers);
+	h = mix_float(h, g->slow);
+	h = mix(h, (uint32_t)g->finale_frames);
+	h = mix(h, (uint32_t)g->finale_row);
+	h = mix(h, (uint32_t)g->finale_col);
+	h = mix(h, g->finale_hit);
 	h = mix(h, (uint32_t)g->time_frames);
 	h = mix(h, (uint32_t)g->time_bonus);
 	h = mix(h, (uint32_t)g->score);

@@ -33,4 +33,12 @@ bool fx_banner(int* kind, int* elapsed);
 // Active particles, for the debug overlay.
 int fx_particle_count(void);
 
+// The finale's shockwave ring, in world coordinates. False when there is none.
+bool fx_finale_ring(float* x, float* y, float* radius, int* width);
+
+// The particles through the finale's camera: world (cx, cy) lands on screen
+// (screen_cx, screen_cy), everything scaled by zoom. No dirty rects: camera
+// mode repaints the whole playfield.
+void fx_draw_particles_camera(float cx, float cy, float zoom, float screen_cx, float screen_cy);
+
 #endif

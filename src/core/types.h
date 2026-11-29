@@ -129,6 +129,12 @@ typedef struct {
 	Capsule capsules[MAX_CAPSULES];   // slots; any number may fall at once
 	Powers powers;
 
+	// Last-brick finale (docs/designs/finale.md). Every field is in the checksum.
+	float slow;                 // slow motion: 0 normal .. FINALE_SLOW; things move 1 - slow per frame
+	int finale_frames;          // Play frames since the finale began; 0 = none
+	int finale_row, finale_col; // the last brick's cell while a finale runs
+	bool finale_hit;            // the last brick broke during the finale: LEVEL CLEAR waits FINALE_OUT_FRAMES
+
 	int time_frames;            // level clock: Play frames left, stops at 0
 	int time_bonus;             // points from the clock at the last level clear
 

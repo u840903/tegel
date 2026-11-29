@@ -122,7 +122,7 @@ int capsule_step(Game* game, uint8_t caught[MAX_CAPSULES])
 		Capsule* c = &game->capsules[i];
 		if (!c->active)
 			continue;
-		c->y += CAPSULE_SPEED;
+		c->y += CAPSULE_SPEED * (1.0f - game->slow);
 		if (rects_overlap(c->x, c->y, CAPSULE_W, CAPSULE_H, game->paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H)) {
 			c->active = false;
 			if (c->power != POWER_NONE)
@@ -289,7 +289,7 @@ void shots_step(Game* game, EventList* events)
 		Shot* shot = &game->powers.shots[i];
 		if (!shot->active)
 			continue;
-		shot->y -= SHOT_SPEED;
+		shot->y -= SHOT_SPEED * (1.0f - game->slow);
 		float top = shot->y - (float)SHOT_H / 2.0f;
 		if (top < WALL_TOP) {
 			shot->active = false;
@@ -343,8 +343,10 @@ bool ball_step(Game* game, int i, EventList* events)
 {
 	Ball* ball = &game->balls[i];
 	int steps = substep_count(game->speed);
-	float step_x = ball->vx / (float)steps;
-	float step_y = ball->vy / (float)steps;
+	// In slow motion (the finale) the ball covers 1 - slow of its distance.
+	const float scale = 1.0f - game->slow;
+	float step_x = ball->vx * scale / (float)steps;
+	float step_y = ball->vy * scale / (float)steps;
 
 	for (int s = 0; s < steps; s++) {
 		ball->x += step_x;
@@ -385,8 +387,8 @@ bool ball_step(Game* game, int i, EventList* events)
 		}
 
 		// Velocity may have changed this sub-step.
-		step_x = ball->vx / (float)steps;
-		step_y = ball->vy / (float)steps;
+		step_x = ball->vx * scale / (float)steps;
+		step_y = ball->vy * scale / (float)steps;
 
 		if (ball->y > SCREEN_H)
 			return false;

@@ -158,6 +158,18 @@
 #define MUSIC_FAST_BALLS    3     // or this many balls in play
 #define MUSIC_LAST_BRICKS   6     // bricks left at or below which Play counts as "Last brick"
 
+// Last-brick finale (docs/designs/finale.md): slow motion, zoom, a big explosion.
+#define FINALE_LOOKAHEAD    25    // frames ahead the core looks for a hit on the last brick
+#define FINALE_SLOW         0.75f // slow motion at its deepest: things move 1 - this per frame (quarter speed)
+#define FINALE_EASE_FRAMES  20    // frames to ease into, and out of, slow motion
+#define FINALE_MAX_FRAMES   160   // a finale that hasn't hit by then ends (the ball missed)
+#define FINALE_OUT_FRAMES   60    // LEVEL CLEAR waits this long after a finale hit (explosion, zoom out)
+#define FINALE_ZOOM_MAX     3.0f  // the camera's closest zoom
+#define FX_FINALE_PARTICLES 48
+#define FX_FINALE_SHAKE_PX  6
+#define FX_FINALE_SHAKE_FRAMES 16
+#define FX_RING_FRAMES      30    // the shockwave ring grows this long
+
 // Pool sizes
 #define MAX_BALLS           9     // every ball splits in 3: 1 -> 3 -> 9
 #define MAX_CAPSULES        16    // falling at once; a level may hold at most this many capsule bricks (any kind)

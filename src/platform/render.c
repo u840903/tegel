@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "core/game.h"
 #include "core/physics.h"
 #include "platform/art.h"
 #include "platform/fx.h"
@@ -284,7 +285,7 @@ static int tally_shown(const Game* game)
 {
 	if (game->state != STATE_LEVEL_CLEAR)
 		return game->time_bonus;
-	int t = game->state_timer - CLEAR_TALLY_START;
+	int t = game_clear_time(game) - CLEAR_TALLY_START;
 	if (t <= 0)
 		return 0;
 	if (t >= CLEAR_TALLY_FRAMES)
@@ -697,7 +698,7 @@ static void draw_you_win(const Game* game)
 
 static void draw_level_clear(const Game* game)
 {
-	int t = game->state_timer;
+	int t = game_clear_time(game);
 	draw_lasting_banner(level_clear_table, "LEVEL CLEAR", t, CLEAR_TALLY_START + CLEAR_TALLY_FRAMES, BANNER_Y);
 
 	if (t >= CLEAR_TALLY_START) {
@@ -705,6 +706,171 @@ static void draw_level_clear(const Game* game)
 		text_append_int(line, (int)sizeof(line), tally_shown(game));
 		draw_text_centered(line, (int)SCREEN_W / 2, CLEAR_TEXT_Y);
 		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, CLEAR_TEXT_Y, CLEAR_TEXT_Y + CLEAR_TEXT_H });
+	}
+}
+
+// ---- the finale's camera (docs/designs/finale.md) -----------------------------
+
+// While the last brick's finale runs, the playfield is drawn here through a
+// camera instead of by the sprites: only a handful of objects are left, so
+// drawing them scaled is cheap. World (cam_x, cam_y) lands on the playfield's
+// centre, everything scaled by cam_zoom.
+#define PLAY_CX (SCREEN_W / 2.0f)
+#define PLAY_CY ((WALL_TOP + SCREEN_H) / 2.0f)
+#define PLAY_HALF_H ((SCREEN_H - WALL_TOP) / 2.0f)
+static bool cam_on;
+static float cam_x, cam_y, cam_zoom = 1.0f;
+
+static bool camera_wanted(const Game* game)
+{
+	if (game->state == STATE_PLAY && game->slow > 0.0f)
+		return true;
+	return game->state == STATE_LEVEL_CLEAR && game->finale_hit && game_clear_time(game) < 0;
+}
+
+static float clampf_r(float v, float lo, float hi)
+{
+	return v < lo ? lo : (v > hi ? hi : v);
+}
+
+// Aim the camera: the midpoint of the last brick and the nearest ball or shot,
+// zoomed with the slow motion and kept wide enough for both; after the hit,
+// hold on the brick, then ease back out. Smoothed every frame.
+static void camera_update(const Game* game)
+{
+	float bx = brick_center_x(game->finale_col);
+	float by = brick_center_y(game->finale_row);
+	float tx = bx, ty = by, tz = 1.0f;
+	if (game->state == STATE_PLAY) {
+		float ox = bx, oy = by + 60.0f, best = 1e9f;
+		for (int i = 0; i < game->ball_count; i++) {
+			float dx = game->balls[i].x - bx, dy = game->balls[i].y - by;
+			if (dx * dx + dy * dy < best) {
+				best = dx * dx + dy * dy;
+				ox = game->balls[i].x;
+				oy = game->balls[i].y;
+			}
+		}
+		for (int i = 0; i < MAX_SHOTS; i++) {
+			const Shot* s = &game->powers.shots[i];
+			float dx = s->x - bx, dy = s->y - by;
+			if (s->active && dx * dx + dy * dy < best) {
+				best = dx * dx + dy * dy;
+				ox = s->x;
+				oy = s->y;
+			}
+		}
+		tx = (bx + ox) / 2.0f;
+		ty = (by + oy) / 2.0f;
+		float hx = (bx > ox ? bx - ox : ox - bx) / 2.0f + 40.0f;
+		float hy = (by > oy ? by - oy : oy - by) / 2.0f + 30.0f;
+		float fit = PLAY_CX / hx < PLAY_HALF_H / hy ? PLAY_CX / hx : PLAY_HALF_H / hy;
+		tz = 1.0f + (FINALE_ZOOM_MAX - 1.0f) * (game->slow / FINALE_SLOW);
+		if (tz > fit)
+			tz = fit > 1.0f ? fit : 1.0f;
+	} else {
+		// After the hit: hold close on the brick for the first 40%, then ease out.
+		int left = -game_clear_time(game);   // FINALE_OUT_FRAMES .. 1
+		float out = 1.0f - (float)left / (float)FINALE_OUT_FRAMES;
+		if (out < 0.4f) {
+			tz = cam_zoom > FINALE_ZOOM_MAX * 0.8f ? cam_zoom : FINALE_ZOOM_MAX * 0.8f;
+		} else {
+			float u = (out - 0.4f) / 0.6f;
+			tz = 1.0f + (FINALE_ZOOM_MAX * 0.8f - 1.0f) * (1.0f - u);
+			tx = bx + (PLAY_CX - bx) * u;
+			ty = by + (PLAY_CY - by) * u;
+		}
+	}
+	if (!cam_on) {
+		cam_x = PLAY_CX;
+		cam_y = PLAY_CY;
+		cam_zoom = 1.0f;
+	}
+	cam_zoom += (tz - cam_zoom) * 0.2f;
+	cam_x += (tx - cam_x) * 0.2f;
+	cam_y += (ty - cam_y) * 0.2f;
+	// Keep the view inside the playfield.
+	float half_w = PLAY_CX / cam_zoom, half_h = PLAY_HALF_H / cam_zoom;
+	cam_x = clampf_r(cam_x, half_w, SCREEN_W - half_w);
+	cam_y = clampf_r(cam_y, WALL_TOP + half_h, SCREEN_H - half_h);
+}
+
+static int cam_sx(float x)
+{
+	return (int)((x - cam_x) * cam_zoom + PLAY_CX);
+}
+
+static int cam_sy(float y)
+{
+	return (int)((y - cam_y) * cam_zoom + PLAY_CY);
+}
+
+// A bitmap whose top-left is at world (x, y), through the camera.
+static void cam_bitmap(LCDBitmap* image, float x, float y)
+{
+	pd->graphics->drawScaledBitmap(image, cam_sx(x), cam_sy(y), cam_zoom, cam_zoom);
+}
+
+static void draw_camera(const Game* game)
+{
+	pd->graphics->setClipRect(0, (int)WALL_TOP, (int)SCREEN_W, (int)(SCREEN_H - WALL_TOP));
+	for (int row = 0; row < BRICK_ROWS; row++)
+		for (int col = 0; col < BRICK_COLS; col++) {
+			const Brick* b = &game->bricks[row][col];
+			LCDBitmap* image = NULL;
+			if (fx_brick_flashing(row, col))
+				image = flash_brick_bitmap;
+			else if (b->alive)
+				image = b->power != POWER_NONE ? capsule_brick_bitmap : brick_bitmap;
+			if (image != NULL)
+				cam_bitmap(image, BRICK_SIDE + (float)col * BRICK_W, BRICK_TOP + (float)row * BRICK_H);
+		}
+	for (int i = 0; i < MAX_CAPSULES; i++) {
+		const Capsule* c = &game->capsules[i];
+		if (c->active && c->power > POWER_NONE && c->power < POWER_KIND_COUNT)
+			cam_bitmap(capsule_bitmaps[c->power], c->x - CAPSULE_W / 2.0f, c->y - CAPSULE_H / 2.0f);
+	}
+	cam_bitmap(paddle_bitmap, game->paddle.x - PADDLE_W / 2.0f, PADDLE_Y - PADDLE_H / 2.0f);
+	for (int i = 0; i < game->ball_count; i++) {
+		const Ball* b = &game->balls[i];
+		cam_bitmap(ball_bitmaps[(b->fire ? 1 : 0) | (b->unstoppable ? 2 : 0)], b->x - BALL_R, b->y - BALL_R);
+	}
+	for (int i = 0; i < MAX_SHOTS; i++) {
+		const Shot* s = &game->powers.shots[i];
+		if (s->active) {
+			int w = (int)((float)SHOT_W * cam_zoom + 0.5f), h = (int)((float)SHOT_H * cam_zoom);
+			pd->graphics->fillRect(cam_sx(s->x), cam_sy(s->y - (float)SHOT_H / 2.0f), w > 0 ? w : 1, h, kColorWhite);
+		}
+	}
+	fx_draw_particles_camera(cam_x, cam_y, cam_zoom, PLAY_CX, PLAY_CY);
+	float rx, ry, rr;
+	int width;
+	if (fx_finale_ring(&rx, &ry, &rr, &width)) {
+		int r = (int)(rr * cam_zoom);
+		pd->graphics->drawEllipse(cam_sx(rx) - r, cam_sy(ry) - r, 2 * r, 2 * r, width, 0.0f, 360.0f, kColorWhite);
+	}
+	pd->graphics->clearClipRect();
+	// The sprites are hidden: repaint the whole playfield (black) next frame.
+	pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, (int)WALL_TOP, (int)SCREEN_H });
+}
+
+// Switch camera mode on or off: the brick layer and paddle sprites are hidden
+// while the camera draws.
+static void camera_sync(const Game* game)
+{
+	bool want = camera_wanted(game);
+	if (want) {
+		camera_update(game);
+		if (!cam_on) {
+			pd->sprite->setVisible(brick_layer_sprite, 0);
+			pd->sprite->setVisible(paddle_sprite, 0);
+			cam_on = true;
+		}
+	} else if (cam_on) {
+		pd->sprite->setVisible(brick_layer_sprite, 1);
+		pd->sprite->setVisible(paddle_sprite, 1);
+		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, 0, (int)SCREEN_H });
+		cam_on = false;
 	}
 }
 
@@ -743,6 +909,10 @@ static void render_overlay(const Game* game)
 {
 	if (game->state == STATE_TITLE) {
 		draw_title(game);
+		return;
+	}
+	if (cam_on) {
+		draw_camera(game);
 		return;
 	}
 	if (state_has_screen(game->state))
@@ -827,6 +997,7 @@ void render_sync(const Game* game)
 		crank_frame = 0;
 	}
 
+	camera_sync(game);
 	pd->sprite->updateAndDrawSprites();
 	render_overlay(game);
 }

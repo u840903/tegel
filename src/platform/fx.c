@@ -52,6 +52,10 @@ static int shake_timer;
 static bool offset_set;
 static int invert_timer;
 static bool inverted;
+// The finale's explosion: its shockwave ring and its strong, fading shake.
+static int ring_timer;
+static float ring_x, ring_y;
+static int finale_shake_timer;
 
 // Trail: each ball's recent positions, newest first. Entry 0 is where the
 // ball is now, so the trail shows entries 1..FX_TRAIL_LEN. The dots are drawn
@@ -170,16 +174,36 @@ static const float FIREWORK_SPOTS[][2] = {
 };
 #define FIREWORK_SPOT_COUNT ((int)(sizeof(FIREWORK_SPOTS) / sizeof(FIREWORK_SPOTS[0])))
 
-static void update_particles(bool stress)
+// The finale's explosion at the last brick: a big, fast, long-lived burst.
+static void finale_burst(float x, float y)
+{
+	int group = next_group;
+	next_group = (next_group + 1) % PARTICLE_GROUPS;
+	for (int i = 0; i < FX_FINALE_PARTICLES; i++) {
+		Particle* p = &particles[next_particle];
+		next_particle = (next_particle + 1) % MAX_PARTICLES;
+		p->active = true;
+		p->group = group;
+		p->x = x + rng_range(-BRICK_W / 2.0f, BRICK_W / 2.0f);
+		p->y = y + rng_range(-BRICK_H / 2.0f, BRICK_H / 2.0f);
+		p->vx = rng_range(-5.0f, 5.0f);
+		p->vy = rng_range(-5.0f, 3.0f);
+		p->size = 3;
+		p->life = FX_PARTICLE_LIFE * 2 - (int)(rng_next() % 10u);
+	}
+}
+
+// scale: 1 normally, 1 - slow in the finale's slow motion.
+static void update_particles(bool stress, float scale)
 {
 	int active = 0;
 	for (int i = 0; i < MAX_PARTICLES; i++) {
 		Particle* p = &particles[i];
 		if (!p->active)
 			continue;
-		p->x += p->vx;
-		p->y += p->vy;
-		p->vy += FX_PARTICLE_GRAVITY;
+		p->x += p->vx * scale;
+		p->y += p->vy * scale;
+		p->vy += FX_PARTICLE_GRAVITY * scale;
 		if (--p->life <= 0)
 			p->active = false;
 		else
@@ -327,7 +351,9 @@ void fx_frame(const Game* game, const EventList* events)
 			squash_timer--;
 		if (banner_timer > 0)
 			banner_timer--;
-		update_particles(game->settings.stress && game->state == STATE_PLAY);
+		update_particles(game->settings.stress && game->state == STATE_PLAY, 1.0f - game->slow);
+		if (ring_timer > 0)
+			ring_timer--;
 	}
 
 	// 2. Start new effects from this frame's events.
@@ -378,8 +404,26 @@ void fx_frame(const Game* game, const EventList* events)
 		}
 	}
 
-	// 3. Whole-screen effects.
-	if (shake_timer > 0 && !frozen) {
+	// The finale: the last brick broke on LEVEL CLEAR's first frame.
+	if (game->state == STATE_LEVEL_CLEAR && game->finale_hit && game->state_timer == 0) {
+		ring_x = brick_center_x(game->finale_col);
+		ring_y = brick_center_y(game->finale_row);
+		finale_burst(ring_x, ring_y);
+		ring_timer = FX_RING_FRAMES;
+		if (!reduce_flashing) {
+			finale_shake_timer = FX_FINALE_SHAKE_FRAMES;
+			invert_timer = FX_INVERT_FRAMES + 1;
+		}
+	}
+
+	// 3. Whole-screen effects. The finale's shake: strong, fading, left-right-up-down.
+	if (finale_shake_timer > 0 && !frozen) {
+		int amp = FX_FINALE_SHAKE_PX * finale_shake_timer / FX_FINALE_SHAKE_FRAMES;
+		int k = finale_shake_timer % 4;
+		pd->display->setOffset(k == 0 ? amp : (k == 2 ? -amp : 0), k == 1 ? amp : (k == 3 ? -amp : 0));
+		offset_set = true;
+		finale_shake_timer--;
+	} else if (shake_timer > 0 && !frozen) {
 		int k = FX_SHAKE_FRAMES - shake_timer;
 		pd->display->setOffset(SHAKE_DX[k], SHAKE_DY[k]);
 		offset_set = true;
@@ -412,4 +456,34 @@ bool fx_brick_flashing(int row, int col)
 int fx_paddle_squash_frame(void)
 {
 	return squash_timer > 0 ? FX_SQUASH_FRAMES - squash_timer : -1;
+}
+
+bool fx_finale_ring(float* x, float* y, float* radius, int* width)
+{
+	if (ring_timer <= 0)
+		return false;
+	float t = 1.0f - (float)ring_timer / (float)FX_RING_FRAMES;   // 0 .. 1
+	*x = ring_x;
+	*y = ring_y;
+	*radius = 6.0f + 70.0f * t;
+	*width = 1 + (int)(4.0f * (1.0f - t));
+	return true;
+}
+
+void fx_draw_particles_camera(float cx, float cy, float zoom, float screen_cx, float screen_cy)
+{
+	for (int i = 0; i < MAX_PARTICLES; i++) {
+		const Particle* p = &particles[i];
+		if (!p->active)
+			continue;
+		int x = (int)((p->x - cx) * zoom + screen_cx);
+		int y = (int)((p->y - cy) * zoom + screen_cy);
+		LCDBitmap* chip = particle_chips[i % PARTICLE_FRAMES];
+		if (chip != NULL)
+			pd->graphics->drawScaledBitmap(chip, x, y, zoom, zoom);
+		else {
+			int size = (int)((float)(p->size > 0 ? p->size : 2) * zoom);
+			pd->graphics->fillRect(x, y, size, size, kColorWhite);
+		}
+	}
 }

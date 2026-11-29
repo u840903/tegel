@@ -31,8 +31,19 @@ static void powers_reset(Game* game)
 	}
 }
 
+// Clear the last-brick finale.
+static void finale_reset(Game* game)
+{
+	game->slow = 0.0f;
+	game->finale_frames = 0;
+	game->finale_row = 0;
+	game->finale_col = 0;
+	game->finale_hit = false;
+}
+
 static void enter_serve(Game* game)
 {
+	finale_reset(game);
 	game->settings = game->menu_settings;   // settings snapshot
 	game->ball_count = 1;
 	capsules_clear(game);
@@ -203,6 +214,53 @@ static void stress_refill(Game* game)
 			              (PowerKind)(POWER_MULTIBALL + i % (POWER_KIND_COUNT - POWER_MULTIBALL)));
 }
 
+// The finale's look-ahead: a copy of the game, moved ahead at full speed.
+static Game lookahead;
+static EventList lookahead_events;
+
+// True if, with one brick left, a ball or shot breaks it within
+// FINALE_LOOKAHEAD frames (the paddle standing still). Sets *row, *col.
+static bool last_brick_coming(const Game* game, int* row, int* col)
+{
+	if (game->bricks_left != 1)
+		return false;
+	for (int r = 0; r < BRICK_ROWS; r++)
+		for (int c = 0; c < BRICK_COLS; c++)
+			if (game->bricks[r][c].alive) {
+				*row = r;
+				*col = c;
+			}
+	lookahead = *game;
+	lookahead.slow = 0.0f;
+	for (int f = 0; f < FINALE_LOOKAHEAD; f++) {
+		events_clear(&lookahead_events);
+		for (int i = 0; i < lookahead.ball_count; i++)
+			ball_step(&lookahead, i, &lookahead_events);
+		shots_step(&lookahead, &lookahead_events);
+		if (lookahead.bricks_left == 0)
+			return true;
+	}
+	return false;
+}
+
+// Start, run or end the finale, and move the slow motion toward its target.
+static void finale_step(Game* game)
+{
+	int row = 0, col = 0;
+	if (game->finale_frames == 0 && last_brick_coming(game, &row, &col)) {
+		game->finale_frames = 1;
+		game->finale_row = row;
+		game->finale_col = col;
+	} else if (game->finale_frames > 0 && ++game->finale_frames > FINALE_MAX_FRAMES) {
+		game->finale_frames = 0;   // it missed: ease back out
+	}
+	const float step = FINALE_SLOW / (float)FINALE_EASE_FRAMES;
+	if (game->finale_frames > 0)
+		game->slow = game->slow + step < FINALE_SLOW ? game->slow + step : FINALE_SLOW;
+	else
+		game->slow = game->slow - step > 0.0f ? game->slow - step : 0.0f;
+}
+
 // Stress runs this same step, then refills, and never loses a life or clears
 // the level (the bottom reflects its balls, see ball_step).
 static void step_play(Game* game, const GameInput* input, EventList* events)
@@ -217,8 +275,12 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 		return;
 	}
 
-	// The level clock counts Play frames only, and stops at 0.
-	if (game->time_frames > 0)
+	if (!stress)
+		finale_step(game);
+	bool finale = game->finale_frames > 0;
+
+	// The level clock counts Play frames only, and stops at 0 (and holds in a finale).
+	if (game->time_frames > 0 && !finale)
 		game->time_frames--;
 
 	if (stress) {
@@ -238,7 +300,7 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 	// Laser: A fires a pair while 2 shot slots are free. The time counts Play frames only.
 	if ((input->a_pressed || stress) && game->powers.laser_frames > 0)
 		shots_fire(game);
-	if (game->powers.laser_frames > 0)
+	if (game->powers.laser_frames > 0 && !finale)
 		game->powers.laser_frames--;
 
 	step_balls(game, events);
@@ -256,6 +318,10 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 	}
 
 	if (game->bricks_left == 0) {
+		// The last brick broke in the finale: LEVEL CLEAR waits for the explosion.
+		game->finale_hit = game->finale_frames > 0;
+		game->finale_frames = 0;
+		game->slow = 0.0f;
 		// Time bonus: whole seconds left on the clock.
 		game->time_bonus = game->time_frames / FRAMES_PER_SECOND * TIME_BONUS_PER_SECOND;
 		game->score += game->time_bonus;
@@ -323,7 +389,7 @@ void game_step(Game* game, const GameInput* input, EventList* events)
 		break;
 
 	case STATE_LEVEL_CLEAR:
-		if (game->state_timer >= LEVEL_CLEAR_FRAMES) {
+		if (game_clear_time(game) >= LEVEL_CLEAR_FRAMES) {
 			if (game->level + 1 < LEVEL_COUNT) {
 				game->level++;
 				level_load(LEVELS[game->level], game);

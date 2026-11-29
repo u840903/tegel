@@ -1,6 +1,7 @@
 #include "platform/sfx.h"
 
 #include "config.h"
+#include "core/game.h"
 #include "platform/pd.h"
 
 static SoundChannel* channel = NULL;
@@ -102,8 +103,14 @@ static void tally_sounds(int t, int frames, bool counting)
 void sfx_screens(const Game* game)
 {
 	int t = game->state_timer;
-	if (game->state == STATE_LEVEL_CLEAR)
-		tally_sounds(t - CLEAR_TALLY_START, CLEAR_TALLY_FRAMES, game->time_bonus > 0);
+	if (game->state == STATE_LEVEL_CLEAR) {
+		tally_sounds(game_clear_time(game) - CLEAR_TALLY_START, CLEAR_TALLY_FRAMES, game->time_bonus > 0);
+		// The finale's explosion: a deep, long boom on the hit.
+		if (game->finale_hit && t == 0) {
+			pd->sound->instrument->playMIDINote(boom, 28, 1.0f, 1.2f, 0);
+			pd->sound->instrument->playMIDINote(boom, 35, 0.8f, 0.9f, 0);
+		}
+	}
 	if (game->state == STATE_WIN) {
 		tally_sounds(t - WIN_TALLY_START, WIN_TALLY_FRAMES, game->lives > 0);
 		if (t % WIN_FIREWORK_EVERY == 0)   // a pop with each firework (fx.c), pitch varying

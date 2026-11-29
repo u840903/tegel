@@ -152,7 +152,7 @@ static void clear_level(Game* g, EventList* ev)
 	g->balls[0].y = brick_center_y(7) + 20.0f;
 	g->balls[0].vx = 0.0f;
 	g->balls[0].vy = -g->speed;
-	for (int i = 0; i < 20 && g->state == STATE_PLAY; i++)
+	for (int i = 0; i < 200 && g->state == STATE_PLAY; i++)   // slow motion: the finale
 		step(g, no_input(), ev);
 }
 
@@ -176,8 +176,12 @@ static void test_clearing_all_bricks_wins(void)
 	// The time bonus: 80 whole seconds left.
 	CHECK(g.time_bonus == 80 * TIME_BONUS_PER_SECOND);
 	CHECK(g.score == score_before + POINTS_BRICK + 80 * TIME_BONUS_PER_SECOND);
-	for (int i = 0; i < LEVEL_CLEAR_FRAMES; i++)
+	// The ball was aimed at the last brick: the finale ran, so LEVEL CLEAR waits for it.
+	CHECK(g.finale_hit);
+	for (int i = 0; i < LEVEL_CLEAR_FRAMES + FINALE_OUT_FRAMES - 1; i++)
 		step(&g, no_input(), &ev);
+	CHECK(g.state == STATE_LEVEL_CLEAR);
+	step(&g, no_input(), &ev);
 	CHECK(g.state == STATE_SERVE);
 	CHECK(g.level == 1);
 	CHECK(g.time_frames == LEVELS[1]->seconds * FRAMES_PER_SECOND);   // a full clock
@@ -197,7 +201,7 @@ static void test_clearing_all_bricks_wins(void)
 	score_before = g.score;
 	clear_level(&g, &ev);
 	CHECK(g.state == STATE_LEVEL_CLEAR);
-	for (int i = 0; i < LEVEL_CLEAR_FRAMES; i++) {
+	for (int i = 0; i < LEVEL_CLEAR_FRAMES + FINALE_OUT_FRAMES; i++) {
 		step(&g, no_input(), &ev);
 		ended += count_events(&ev, EVENT_GAME_ENDED);
 	}
@@ -205,6 +209,92 @@ static void test_clearing_all_bricks_wins(void)
 	CHECK(ended == 1);
 	CHECK(g.time_bonus == 0);
 	CHECK(g.score == score_before + POINTS_BRICK + 2 * LIFE_BONUS);
+}
+
+// The last-brick finale (docs/designs/finale.md).
+static void test_finale(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	for (int r = 0; r < BRICK_ROWS; r++)
+		for (int c = 0; c < BRICK_COLS; c++)
+			g.bricks[r][c].alive = false;
+	g.bricks[2][6].alive = true;
+	g.bricks_left = 1;
+	capsules_clear(&g);
+
+	// A ball moving away from the last brick: no finale.
+	g.balls[0] = (Ball){ brick_center_x(6), 180.0f, 0.0f, g.speed, false, false };
+	step(&g, no_input(), &ev);
+	CHECK(g.finale_frames == 0 && g.slow == 0.0f);
+
+	// Aimed at it from far away (more than FINALE_LOOKAHEAD frames): not yet.
+	g.balls[0] = (Ball){ brick_center_x(6), brick_center_y(2) + 5.0f + g.speed * (FINALE_LOOKAHEAD + 10), 0.0f, -g.speed, false, false };
+	step(&g, no_input(), &ev);
+	CHECK(g.finale_frames == 0);
+
+	// Closer: the finale starts and remembers the brick.
+	int clock = g.time_frames;
+	int frames = 0;
+	while (g.finale_frames == 0 && frames++ < 40)
+		step(&g, no_input(), &ev);
+	CHECK(g.finale_frames > 0);
+	CHECK(g.finale_row == 2 && g.finale_col == 6);
+	// Slow motion eases in: after FINALE_EASE_FRAMES it is at its deepest.
+	for (int i = 0; i < FINALE_EASE_FRAMES && g.state == STATE_PLAY; i++)
+		step(&g, no_input(), &ev);
+	CHECK(g.state == STATE_PLAY);
+	CHECK(g.slow == FINALE_SLOW);
+	// The ball moves a quarter of its distance; the clock holds.
+	float y = g.balls[0].y;
+	step(&g, no_input(), &ev);
+	CHECK(g.balls[0].y < y && y - g.balls[0].y < g.speed * (1.0f - FINALE_SLOW) + 0.01f);
+	CHECK(g.time_frames < clock + 1 && g.time_frames >= clock - frames - 1);
+	int held = g.time_frames;
+	step(&g, no_input(), &ev);
+	CHECK(g.time_frames == held);
+
+	// The hit: LEVEL CLEAR with the finale's delay; the presentation time starts late.
+	for (int i = 0; i < 300 && g.state == STATE_PLAY; i++)
+		step(&g, no_input(), &ev);
+	CHECK(g.state == STATE_LEVEL_CLEAR);
+	CHECK(g.finale_hit && g.slow == 0.0f && g.finale_frames == 0);
+	CHECK(game_clear_time(&g) == -FINALE_OUT_FRAMES);
+
+	// A miss: the finale starts, then the ball is moved away; after
+	// FINALE_MAX_FRAMES it ends and the slow motion eases back out.
+	start_and_launch(&g, &ev);
+	for (int r = 0; r < BRICK_ROWS; r++)
+		for (int c = 0; c < BRICK_COLS; c++)
+			g.bricks[r][c].alive = false;
+	g.bricks[2][6].alive = true;
+	g.bricks_left = 1;
+	capsules_clear(&g);
+	g.balls[0] = (Ball){ brick_center_x(6), brick_center_y(2) + 30.0f, 0.0f, -g.speed, false, false };
+	step(&g, no_input(), &ev);
+	CHECK(g.finale_frames > 0);
+	for (int i = 0; i < FINALE_MAX_FRAMES + FINALE_EASE_FRAMES + 2; i++) {
+		g.balls[0] = (Ball){ 30.0f, 150.0f, 0.0f, -0.01f, false, false };   // parked away from the brick
+		step(&g, no_input(), &ev);
+	}
+	CHECK(g.state == STATE_PLAY);
+	CHECK(g.finale_frames == 0 && g.slow == 0.0f);
+
+	// A laser shot can be the hit too.
+	g.balls[0] = (Ball){ 30.0f, 150.0f, 0.0f, -0.01f, false, false };
+	g.powers.shots[0] = (Shot){ true, brick_center_x(6), brick_center_y(2) + 40.0f };
+	step(&g, no_input(), &ev);
+	CHECK(g.finale_frames > 0);
+
+	// A new serve clears it all.
+	g.balls[0].y = SCREEN_H + 10.0f;
+	g.balls[0].vy = 1.0f;
+	g.powers.shots[0].active = false;
+	for (int i = 0; i < 300 && g.state != STATE_SERVE; i++)
+		step(&g, no_input(), &ev);
+	CHECK(g.state == STATE_SERVE);
+	CHECK(g.finale_frames == 0 && g.slow == 0.0f && !g.finale_hit);
 }
 
 static void test_level_clock(void)
@@ -893,6 +983,7 @@ void test_game(void)
 	test_game_over_after_last_life();
 	test_clearing_all_bricks_wins();
 	test_level_clock();
+	test_finale();
 	test_docking_pauses_serve_and_play_only();
 	test_speed_rises_and_survives_life_loss();
 	test_fast_start();

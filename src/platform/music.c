@@ -69,6 +69,11 @@ static void build_instrument(SequenceTrack* track, const MusicTrack* t)
 	}
 }
 
+// The finale's slow motion slows the music: each song's own tempo (read once
+// at start-up, so a slowed song never keeps its slow tempo), scaled.
+static float base_tempos[MUSIC_SONG_COUNT];
+static float tempo_scale = 1.0f;
+
 void music_init(void)
 {
 	channel = pd->sound->channel->newChannel();
@@ -90,6 +95,7 @@ void music_init(void)
 				build_instrument(track, &song->tracks[i]);
 		}
 		sequences[s] = seq;
+		base_tempos[s] = pd->sound->sequence->getTempo(seq);
 	}
 }
 
@@ -123,11 +129,14 @@ static void stop_song(void)
 	current_section = -1;
 }
 
+
 static void start_song(int song, int state)
 {
 	stop_song();
 	if (sequences[song] == NULL)
 		return;
+	pd->sound->sequence->setTempo(sequences[song], base_tempos[song]);
+	tempo_scale = 1.0f;
 	const MusicState* st = &MUSIC_SONGS[song].states[state];
 	apply_mask(song, st->on_mask);
 	jump_to_section(song, st->section);
@@ -210,6 +219,13 @@ void music_frame(const Game* game)
 		start_song(song, state);
 	else if (current_song >= 0)
 		follow_state(state);
+
+	// The finale: the music slows with the game (game->slow), then comes back.
+	float scale = 1.0f - game->slow;
+	if (current_song >= 0 && sequences[current_song] != NULL && scale != tempo_scale) {
+		tempo_scale = scale;
+		pd->sound->sequence->setTempo(sequences[current_song], base_tempos[current_song] * scale);
+	}
 }
 
 void music_silence(void)
