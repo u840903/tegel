@@ -28,7 +28,7 @@ static LCDBitmapTable* paddle_fire_table;
 static LCDBitmapTable* paddle_unstoppable_table;
 static int fire_tick;
 // BANNER_ANIM_FRAMES must match BANNER_FRAMES in tools/make_art.py.
-enum { BANNER_W = 400, BANNER_H = 32, BANNER_Y = 150, BANNER_ANIM_FRAMES = 28 };
+enum { BANNER_W = 400, BANNER_H = 32, BANNER_Y = (int)SCREEN_H / 2 - 16, BANNER_ANIM_FRAMES = 28 };
 // Capsule banners: BANNER_ANIM_FRAMES sweep frames per kind. NULL = none.
 static LCDBitmapTable* banner_table;
 // All bricks live in one screen-sized bitmap shown by one opaque sprite.
