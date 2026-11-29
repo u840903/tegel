@@ -404,10 +404,12 @@ void fx_frame(const Game* game, const EventList* events)
 		}
 	}
 
-	// The finale: the last brick broke on LEVEL CLEAR's first frame.
+	// The finale: the last brick broke on LEVEL CLEAR's first frame. The camera
+	// had the brick in the centre, so the explosion goes off in the centre of
+	// the playfield (the author's choice), behind the LEVEL CLEAR banner.
 	if (game->state == STATE_LEVEL_CLEAR && game->finale_hit && game->state_timer == 0) {
-		ring_x = brick_center_x(game->finale_col);
-		ring_y = brick_center_y(game->finale_row);
+		ring_x = SCREEN_W / 2.0f;
+		ring_y = (WALL_TOP + SCREEN_H) / 2.0f;
 		finale_burst(ring_x, ring_y);
 		ring_timer = FX_RING_FRAMES;
 		if (!reduce_flashing) {

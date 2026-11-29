@@ -28,7 +28,7 @@ If the ball misses after all (it can happen when another ball knocks it, or the 
 
 *   **Camera mode** runs while `slow > 0` in Play; the hit ends it at once. In it, the brick layer and the paddle sprites are hidden, and the playfield is drawn directly through a camera (centre and zoom): the remaining brick(s), the balls, shots, capsules, the paddle and the particles. The score bar stays as it is. Only a handful of objects are on screen, so this is cheap: no full-screen scaling.
 *   **The camera** keeps the last brick in the centre of the screen (the author's choice: the view may go past the playfield's edges, which show black). Its zoom follows `slow` up to `FINALE_ZOOM_MAX` (3), limited so the nearest ball (or shot) stays in view, and is smoothed each frame. The hit cuts back to normal drawing.
-*   **The explosion** (`fx.c`): `FX_FINALE_PARTICLES` particles thrown hard in every direction with a longer life, a shockwave ring growing over `FX_RING_FRAMES`, a shake of `FX_FINALE_SHAKE_PX` and a flash of the screen. The flash and shake are skipped with Reduce Flashing.
+*   **The explosion** (`fx.c`) goes off in the centre of the playfield (the author's choice: the camera had the brick centred, and the cut to LEVEL CLEAR shows the normal view): `FX_FINALE_PARTICLES` particles thrown hard in every direction with a longer life, a shockwave ring growing over `FX_RING_FRAMES`, a shake of `FX_FINALE_SHAKE_PX` and a flash of the screen. The flash and shake are skipped with Reduce Flashing.
 *   **Sound:** the music's tempo is scaled by `1 - slow` (`music.c`). A deep, long boom plays at the hit (`sfx.c`).
 
 ## Risks
