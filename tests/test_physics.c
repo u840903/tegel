@@ -154,7 +154,7 @@ static void test_ball_moving_up_passes_paddle(void)
 
 static void test_min_vertical_speed(void)
 {
-	Ball b = { 0.0f, 0.0f, 2.49f, 0.05f, false };
+	Ball b = { 0.0f, 0.0f, 2.49f, 0.05f, false, false };
 	physics_enforce_min_vy(&b, 2.5f);
 	CHECK(b.vy >= MIN_VY_RATIO * 2.5f - 0.0001f);
 	CHECK(b.vx > 0.0f);
@@ -318,7 +318,7 @@ static void test_fire_ball_hits_brick(void)
 	g.speed = BALL_SPEED_START;
 	g.paddle.x = SCREEN_W / 2.0f;
 	g.ball_count = 1;
-	g.balls[0] = (Ball){ brick_center_x(5), brick_center_y(BRICK_ROWS - 1) + BRICK_H, 0.0f, -g.speed, true };
+	g.balls[0] = (Ball){ brick_center_x(5), brick_center_y(BRICK_ROWS - 1) + BRICK_H, 0.0f, -g.speed, true, false };
 	for (int i = 0; i < 10 && g.bricks_broken == 0; i++)
 		ball_step(&g, 0, &ev);
 	CHECK(g.bricks_broken == 6);   // bottom row: the hit brick, its 2 neighbours and the 3 above
@@ -327,8 +327,65 @@ static void test_fire_ball_hits_brick(void)
 	CHECK(g.balls[0].fire);   // still burning until the paddle
 }
 
+// A Unstoppable ball goes straight up a column of bricks without turning, bounces off
+// the top wall, and comes back down the same column.
+static void test_unstoppable_ball(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	full_grid(&g);
+	g.speed = BALL_SPEED_START;
+	g.paddle.x = 50.0f;   // away from the ball's path
+	g.ball_count = 1;
+	float x = brick_center_x(7);
+	g.balls[0] = (Ball){ x, brick_center_y(BRICK_ROWS - 1) + BRICK_H, 0.0f, -g.speed, false, true };
+	bool turned = false, bounced_top = false;
+	for (int i = 0; i < 200; i++) {
+		float vy = g.balls[0].vy;
+		ball_step(&g, 0, &ev);
+		if (vy < 0.0f && g.balls[0].vy > 0.0f) {
+			if (g.balls[0].y - BALL_R <= WALL_TOP + 3.0f) bounced_top = true;
+			else turned = true;
+		}
+		if (bounced_top && g.balls[0].y > brick_center_y(BRICK_ROWS - 1) + BRICK_H)
+			break;
+	}
+	CHECK(!turned);            // never bounced off a brick
+	CHECK(bounced_top);        // still bounces off the top wall
+	CHECK(g.balls[0].x == x);  // straight up and down
+	for (int r = 0; r < BRICK_ROWS; r++)
+		CHECK(!g.bricks[r][7].alive);   // the whole column is gone
+	CHECK(g.bricks[3][5].alive);        // two columns over is untouched
+	CHECK(g.bricks_broken >= BRICK_ROWS);
+
+	// It still bounces off the paddle.
+	g.paddle.x = x;
+	g.balls[0] = (Ball){ x, PADDLE_Y - 10.0f, 0.0f, g.speed, false, true };
+	for (int i = 0; i < 10 && g.balls[0].vy > 0.0f; i++)
+		ball_step(&g, 0, &ev);
+	CHECK(g.balls[0].vy < 0.0f);
+
+	// Burning with Unstoppable: every brick on its path explodes, so the tunnel is
+	// 3 columns wide.
+	full_grid(&g);
+	g.speed = BALL_SPEED_START;
+	g.ball_count = 1;
+	g.paddle.x = 50.0f;
+	ev.count = 0;
+	g.balls[0] = (Ball){ x, brick_center_y(BRICK_ROWS - 1) + BRICK_H, 0.0f, -g.speed, true, true };
+	for (int i = 0; i < 40; i++)
+		ball_step(&g, 0, &ev);
+	for (int r = 0; r < BRICK_ROWS; r++)
+		for (int c = 6; c <= 8; c++)
+			CHECK(!g.bricks[r][c].alive);
+	CHECK(g.bricks[3][4].alive && g.bricks[3][10].alive);
+	CHECK(count_type(&ev, EVENT_EXPLOSION) >= 3);
+	CHECK(count_type(&ev, EVENT_BRICK_BROKEN) == 0);
+}
+
 void test_physics(void)
 {
+	test_unstoppable_ball();
 	test_explode();
 	test_fire_ball_hits_brick();
 	test_crank_sensitivity();

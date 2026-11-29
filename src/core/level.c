@@ -7,7 +7,7 @@ static int symbol_power(char c)
 	case '#': return POWER_NONE;
 	case '*': return POWER_MULTIBALL;
 	case 'F': return POWER_FIRE;
-	case 'T': return POWER_THRU;
+	case 'U': return POWER_UNSTOPPABLE;
 	case 'L': return POWER_LASER;
 	default: return -1;
 	}

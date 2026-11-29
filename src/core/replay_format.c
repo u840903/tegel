@@ -42,7 +42,8 @@ static uint32_t mix_settings(uint32_t h, const Settings* s)
 
 static uint32_t mix_powers(uint32_t h, const Powers* p)
 {
-	return mix(h, (uint32_t)p->fire_charges);
+	h = mix(h, (uint32_t)p->fire_charges);
+	return mix(h, (uint32_t)p->unstoppable_charges);
 }
 
 uint32_t game_checksum(const Game* g)
@@ -61,6 +62,7 @@ uint32_t game_checksum(const Game* g)
 		h = mix_float(h, g->balls[i].vx);
 		h = mix_float(h, g->balls[i].vy);
 		h = mix(h, g->balls[i].fire);
+		h = mix(h, g->balls[i].unstoppable);
 	}
 	h = mix_float(h, g->speed);
 	for (int r = 0; r < BRICK_ROWS; r++)

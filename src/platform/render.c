@@ -19,11 +19,13 @@ static LCDFont* font;
 
 static LCDSprite* paddle_sprite;
 // Balls are drawn straight onto the frame after the sprites (see draw_balls).
-// Ball looks, indexed by fire | thru << 1. Without art all four are the plain ball.
+// Ball looks, indexed by fire | unstoppable << 1. Without art all four are the plain ball.
 static LCDBitmap* ball_bitmaps[4];
 // Flames on the paddle while fire charges wait: (charges - 1) * 3 + animation
 // frame. NULL = no flames (the art is missing).
 static LCDBitmapTable* paddle_fire_table;
+// Chevrons at the paddle's ends while Unstoppable charges wait: (charges - 1) * 4 + frame.
+static LCDBitmapTable* paddle_unstoppable_table;
 static int fire_tick;
 // BANNER_ANIM_FRAMES must match BANNER_FRAMES in tools/make_art.py.
 enum { BANNER_W = 400, BANNER_H = 32, BANNER_Y = 150, BANNER_ANIM_FRAMES = 28 };
@@ -359,6 +361,7 @@ void render_init(LCDFont* game_font)
 	for (int k = 0; k < 4; k++)
 		ball_bitmaps[k] = ball_table != NULL ? pd->graphics->getTableBitmap(ball_table, k) : plain_ball;
 	paddle_fire_table = art_load_table("images/paddle-fire", MAX_CHARGES * 3);
+	paddle_unstoppable_table = art_load_table("images/paddle-unstoppable", MAX_CHARGES * 4);
 	banner_table = art_load_table("images/banner", (POWER_KIND_COUNT - 1) * BANNER_ANIM_FRAMES);
 
 	brick_table = art_load_table("images/brick", 2);
@@ -378,7 +381,7 @@ void render_init(LCDFont* game_font)
 		for (int col = 0; col < BRICK_COLS; col++)
 			last_brick_image[row][col] = NULL;
 
-	// Table frames 0-3 are multiball, Fireball, Thru, Laser.
+	// Table frames 0-3 are multiball, Fireball, Unstoppable, Laser.
 	LCDBitmapTable* capsule_table = art_load_table("images/capsule", POWER_KIND_COUNT - 1);
 	LCDBitmap* placeholder = capsule_table == NULL ? make_capsule_bitmap() : NULL;
 	for (int k = POWER_MULTIBALL; k < POWER_KIND_COUNT; k++)
@@ -457,19 +460,29 @@ static void sync_paddle(const Game* game)
 // Flames rise from the paddle while fire charges wait; more charges, taller flames.
 enum { FIRE_W = 48, FIRE_H = 12 };
 
-static void draw_paddle_fire(const Game* game)
+// Charges waiting on the paddle: flames for fire, rising chevrons at the ends
+// for Unstoppable (drawn XOR so they show over the flames). More charges, more of each.
+static void draw_paddle_charges(const Game* game)
 {
-	int charges = game->powers.fire_charges;
-	if (charges <= 0 || paddle_fire_table == NULL)
+	int fire = game->powers.fire_charges;
+	int unstoppable = game->powers.unstoppable_charges;
+	if (fire <= 0 && unstoppable <= 0)
 		return;
-	if (charges > MAX_CHARGES)
-		charges = MAX_CHARGES;
 	if (game->state == STATE_PLAY || game->state == STATE_SERVE)
 		fire_tick++;
-	int frame = (charges - 1) * 3 + (fire_tick / FX_FIRE_ANIM_TICKS) % 3;
 	int x = (int)(game->paddle.x - FIRE_W / 2.0f);
-	int y = (int)(PADDLE_Y - PADDLE_H / 2.0f) + 1 - FIRE_H;   // the ember line sits on the paddle top
-	pd->graphics->drawBitmap(pd->graphics->getTableBitmap(paddle_fire_table, frame), x, y, kBitmapUnflipped);
+	int y = (int)(PADDLE_Y - PADDLE_H / 2.0f) + 1 - FIRE_H;   // the bottom row sits on the paddle top
+	int anim = fire_tick / FX_FIRE_ANIM_TICKS;
+	if (fire > 0 && paddle_fire_table != NULL) {
+		int frame = ((fire < MAX_CHARGES ? fire : MAX_CHARGES) - 1) * 3 + anim % 3;
+		pd->graphics->drawBitmap(pd->graphics->getTableBitmap(paddle_fire_table, frame), x, y, kBitmapUnflipped);
+	}
+	if (unstoppable > 0 && paddle_unstoppable_table != NULL) {
+		int frame = ((unstoppable < MAX_CHARGES ? unstoppable : MAX_CHARGES) - 1) * 4 + anim % 4;
+		pd->graphics->setDrawMode(kDrawModeXOR);
+		pd->graphics->drawBitmap(pd->graphics->getTableBitmap(paddle_unstoppable_table, frame), x, y, kBitmapUnflipped);
+		pd->graphics->setDrawMode(kDrawModeCopy);
+	}
 	pd->sprite->addDirtyRect((LCDRect){ x, x + FIRE_W, y, y + FIRE_H });
 }
 
@@ -491,7 +504,7 @@ static void render_overlay(const Game* game)
 		return;
 
 	draw_banner();
-	draw_paddle_fire(game);
+	draw_paddle_charges(game);
 
 	for (int i = 0; i < MAX_CAPSULES; i++) {
 		const Capsule* c = &game->capsules[i];
@@ -509,7 +522,8 @@ static void render_overlay(const Game* game)
 		int x = (int)game->balls[i].x - (int)BALL_R;
 		int y = (int)game->balls[i].y - (int)BALL_R;
 		LCDRect area = fx_draw_trail(i, (LCDRect){ x, x + size, y, y + size });
-		pd->graphics->drawBitmap(ball_bitmaps[game->balls[i].fire ? 1 : 0], x, y, kBitmapUnflipped);
+		const Ball* b = &game->balls[i];
+		pd->graphics->drawBitmap(ball_bitmaps[(b->fire ? 1 : 0) | (b->unstoppable ? 2 : 0)], x, y, kBitmapUnflipped);
 		pd->sprite->addDirtyRect(area);
 	}
 

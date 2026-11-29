@@ -1,4 +1,4 @@
-# Tegel power-ups, slice 1: Fireball, Thru, Laser
+# Tegel power-ups, slice 1: Fireball, Unstoppable, Laser
 
 *   **Author:** u840903
 *   **Status:** Approved (2026-11-29), after an EGM review (Stages 5–9). The review reports and their resolution are in [docs/planning/powerups-review/](../planning/powerups-review/).
@@ -13,12 +13,12 @@
 Tegel has one power-up today: the multiball capsule, which splits every ball into three. This design adds three more, each dropped by its own capsule brick:
 
 *   **Fireball.** A brick hit by a burning ball explodes, together with up to 8 bricks around it.
-*   **Thru.** A ball with Thru breaks bricks without bouncing off them.
+*   **Unstoppable.** A ball with Unstoppable breaks bricks without bouncing off them.
 *   **Laser.** For 10 seconds, the A button fires two shots from the paddle.
 
-**How Fireball and Thru reach a ball:**
+**How Fireball and Unstoppable reach a ball:**
 
-*   Each caught Fireball or Thru capsule gives the paddle one **charge** (up to 3 of each). The paddle shows its charges as small marks.
+*   Each caught Fireball or Unstoppable capsule gives the paddle one **charge** (up to 3 of each). The paddle shows its charges as small marks.
 *   Each ball that bounces off the paddle takes one charge of each kind waiting.
 *   The effect lasts **one trip**: until that ball bounces off the paddle again.
 
@@ -31,7 +31,7 @@ Laser belongs to the paddle itself.
 
 **Level 1 changes:**
 
-*   It now has 2 capsule bricks of each kind: multiball, Fireball, Thru and Laser.
+*   It now has 2 capsule bricks of each kind: multiball, Fireball, Unstoppable and Laser.
 *   **Multiball drops from 6 capsule bricks to 2.** The author decided this on purpose, so the four kinds are equally common.
 *   Later levels will each use a subset of the kinds.
 
@@ -55,11 +55,11 @@ Three constraints shape the answer:
 
 ## Goals
 
-1.  **Three new power-ups: Fireball, Thru and Laser.** They are added next to the existing multiball, with the rules in the Technical Plan.
+1.  **Three new power-ups: Fireball, Unstoppable and Laser.** They are added next to the existing multiball, with the rules in the Technical Plan.
 2.  **Fixed per level.** Each capsule brick holds exactly one power-up kind, written as a letter in the level data. It is the same for every player and exact in replays.
 3.  **Readable at a glance on the device.** The author can:
     *   tell the four capsule kinds apart while they fall
-    *   see when the paddle carries Fireball or Thru charges
+    *   see when the paddle carries Fireball or Unstoppable charges
     *   see which balls burn or tunnel
     *   see when Laser is active and about to end
 
@@ -69,11 +69,11 @@ Three constraints shape the answer:
     *   ending it on the exact frame
     *   catching it again
     *   the clean-up on a new serve
-5.  **50 fps holds under Stress.** Stress is the debug performance test (tegel.md §12, "Debug tools"). It is extended to the worst case: 9 balls that are both Fireball and Thru, with Laser firing constantly.
+5.  **50 fps holds under Stress.** Stress is the debug performance test (tegel.md §12, "Debug tools"). It is extended to the worst case: 9 balls that are both Fireball and Unstoppable, with Laser firing constantly.
     *   **Pass:** 120 s on the device with 0 frames over 25 ms.
     *   **Recorded:** the longest frame, at every milestone, against the 20 ms target.
     *   Under heavy load, only visual effects are reduced, by the fixed per-frame rule in §10. The game rules never react to frame time.
-6.  **Built in steps the author can play.** Groundwork first, then Fireball, then Thru, then Laser. The author plays each on the device before the next one starts.
+6.  **Built in steps the author can play.** Groundwork first, then Fireball, then Unstoppable, then Laser. The author plays each on the device before the next one starts.
 7.  **It feels more intense.** The author plays Level 1 on the device and judges whether it is more intense than before.
 
 ## Non-Goals
@@ -93,7 +93,7 @@ Three constraints shape the answer:
 ## Open Questions
 
 *   **The capsule letters.** A 16×8 capsule with a letter per kind (§9). Whether the four read apart at arm's length is only known on the device, at the M7 exam.
-*   **Thru strength.** A Thru ball goes up through the bricks, bounces off the top wall and comes back down through them, breaking bricks both ways in one trip. Split copies don't inherit Thru (§3), so at most a few balls tunnel at once. If it still clears too much, the fallback is a fixed number of bricks per trip.
+*   **Unstoppable strength.** A Unstoppable ball goes up through the bricks, bounces off the top wall and comes back down through them, breaking bricks both ways in one trip. Split copies don't inherit Unstoppable (§3), so at most a few balls tunnel at once. If it still clears too much, the fallback is a fixed number of bricks per trip.
 
 ## Critical User Journeys (CUJs)
 
@@ -107,14 +107,14 @@ Three constraints shape the answer:
     *   The first brick that ball hits explodes, together with up to 8 neighbouring bricks: the broken bricks flash, one large burst of particles flies out, and the screen shakes.
     *   The ball keeps bouncing and exploding bricks until it bounces off the paddle again. Then it is a plain ball.
 
-### CUJ 2: Thru, and Fireball with Thru
+### CUJ 2: Unstoppable, and Fireball with Unstoppable
 
-*   **Given**: A game is in Play, and the paddle carries a Thru charge (caught from a `T` capsule).
+*   **Given**: A game is in Play, and the paddle carries an Unstoppable charge (caught from a `U` capsule).
 *   **When**: The next ball bounces off the paddle and flies up into the bricks.
 *   **Then**:
-    *   The ball has the Thru look and breaks every brick in its path without bouncing.
+    *   The ball has the Unstoppable look and breaks every brick in its path without bouncing.
     *   It reaches the top wall, bounces there, and breaks bricks on its way back down.
-    *   Its Thru ends when it bounces off the paddle again.
+    *   Its Unstoppable ends when it bounces off the paddle again.
     *   If the same ball also burns, every brick it passes explodes with its neighbours, leaving a path of explosions about 3 bricks wide.
 
 ### CUJ 3: Laser
@@ -131,13 +131,13 @@ Three constraints shape the answer:
 
 *   **Given**: A ball is burning, and the player catches a multiball capsule.
 *   **When**: The ball splits into three.
-*   **Then**: The original ball keeps burning. The two new balls are plain. This keeps a burning or Thru ball from multiplying into nine.
+*   **Then**: The original ball keeps burning. The two new balls are plain. This keeps a burning or Unstoppable ball from multiplying into nine.
 
 ### CUJ 5: A new serve clears everything
 
 *   **Given**: The paddle carries charges, some balls burn, and Laser is active.
 *   **When**: The last ball falls off the bottom.
-*   **Then**: The charges, the burning and Thru balls, Laser and the shots in flight are all gone. The next serve starts with a plain paddle and a plain ball.
+*   **Then**: The charges, the burning and Unstoppable balls, Laser and the shots in flight are all gone. The next serve starts with a plain paddle and a plain ball.
 
 --------------------------------------------------------------------------------
 
@@ -151,14 +151,14 @@ The power-ups follow the structure the game already has:
 Nothing below changes that split. In this document, "the bricks" means the brick grid and "walls" means the screen edges.
 
 ```text
-  level data ('*' 'F' 'T' 'L')
+  level data ('*' 'F' 'U' 'L')
         |
         v
   Brick.power ---broken---> Capsule.power ---caught by the paddle---+
                                                                     |
                       +---------------------------------------------+
                       |                     |                       |
-                 MULTIBALL            FIRE / THRU                 LASER
+                 MULTIBALL            FIRE / UNSTOPPABLE                 LASER
               every ball splits;   one charge on the paddle   laser time = 10 s
               copies are plain     (up to 3 of each)                |
                                           |                   A press: 2 shots
@@ -167,7 +167,7 @@ Nothing below changes that split. In this document, "the bricks" means the brick
                            trip (until its next paddle bounce)  the first brick hit
                                           |
                      fire: the hit brick + up to 8 around it break (no chains)
-                     thru: bricks break, the ball does not bounce off them
+                     unstoppable: bricks break, the ball does not bounce off them
 
   core: all of the above is game state, counted in whole frames, in the checksum
   platform: reads the state and the events (EXPLOSION with its broken cells) and draws
@@ -175,7 +175,7 @@ Nothing below changes that split. In this document, "the bricks" means the brick
 
 ### 1. Power-up kinds and level letters
 
-*   One list of kinds: `POWER_NONE`, `POWER_MULTIBALL`, `POWER_FIRE`, `POWER_THRU`, `POWER_LASER`.
+*   One list of kinds: `POWER_NONE`, `POWER_MULTIBALL`, `POWER_FIRE`, `POWER_UNSTOPPABLE`, `POWER_LASER`.
 *   Each brick holds one kind. A plain brick holds `POWER_NONE`. This replaces today's yes/no "drops a capsule" flag.
 *   Each capsule carries the kind of the brick it fell from. A capsule is never created with `POWER_NONE`. If one ever exists (for example, built by hand in a test), it is ignored: catching it does nothing and it is not drawn.
 *   Level letters:
@@ -183,7 +183,7 @@ Nothing below changes that split. In this document, "the bricks" means the brick
     *   `#` plain brick
     *   `*` multiball
     *   `F` Fireball
-    *   `T` Thru
+    *   `U` Unstoppable
     *   `L` Laser
 
     Every letter except `.` is a living brick. `level_check` rejects any other letter, as it does today. The limit of 16 capsule bricks per level stays, so every capsule brick can always drop its capsule.
@@ -195,19 +195,19 @@ When the paddle catches capsules, each one is applied in capsule-slot order. The
 
 *   **Multiball:** as today, except for the copies' effects (§3). Every ball splits into three, up to 9 balls. At 9 balls, a catch gives 100 points.
 *   **Fire:** the paddle gains one fire charge, up to 3. At 3 charges a catch gives 100 points. Level 1 has only 2 `F` bricks, so 3 is a safety limit for later levels.
-*   **Thru:** the same, with Thru charges.
+*   **Unstoppable:** the same, with Unstoppable charges.
 *   **Laser:** the laser time is set to 10 seconds, whether or not Laser was already active.
 
 ### 3. Handing an effect to a ball
 
-Each ball has two new flags, `fire` and `thru`. When a ball bounces off the paddle:
+Each ball has two new flags, `fire` and `unstoppable`. When a ball bounces off the paddle:
 
-1.  Its trip ends: `fire` and `thru` are cleared.
-2.  If the paddle has a fire charge, the ball takes one: `fire` is set and the fire charges drop by one. The same applies to Thru.
+1.  Its trip ends: `fire` and `unstoppable` are cleared.
+2.  If the paddle has a fire charge, the ball takes one: `fire` is set and the fire charges drop by one. The same applies to Unstoppable.
 
 So one ball can carry both, and a ball that keeps returning to the paddle keeps using charges. When several balls bounce off the paddle in the same frame, they take charges in ball order, which is fixed, so replays match.
 
-**When a ball splits (multiball), only the original keeps `fire` and `thru`; the two copies are plain.** The author chose this so that a burning Thru ball cannot multiply into nine and clear the level in moments.
+**When a ball splits (multiball), only the original keeps `fire` and `unstoppable`; the two copies are plain.** The author chose this so that a burning Unstoppable ball cannot multiply into nine and clear the level in moments.
 
 ### 4. Fireball
 
@@ -216,14 +216,14 @@ When a burning ball hits a brick:
 *   That brick and every living brick among the 8 around it break, row by row and left to right.
 *   Each broken brick scores as usual, counts toward the ball's speed-up, and drops its capsule if it holds one.
 *   Bricks broken by the explosion do not explode in turn: no chains.
-*   The ball still bounces off the brick it hit, unless it also has Thru.
+*   The ball still bounces off the brick it hit, unless it also has Unstoppable.
 *   The core sends one **explosion** event at the centre brick, instead of one "brick broken" event per brick. The event lists exactly which of the 9 cells broke. Without that list the platform would have to guess from the grid, and could not tell a brick that just broke from a cell that was already empty.
 
 One event per explosion keeps the 96-slot event list from overflowing. If it still overflows, only effects are lost, never game state, because the platform reads game state, not events, for everything except effects.
 
-### 5. Thru
+### 5. Unstoppable
 
-When a ball with Thru touches a brick, the brick breaks, but the ball is not pushed out and does not change direction. It still bounces off the walls and the paddle. If the ball also burns, every brick it touches explodes as in §4. A broken brick is gone, so a Thru ball cannot break the same brick twice.
+When a ball with Unstoppable touches a brick, the brick breaks, but the ball is not pushed out and does not change direction. It still bounces off the walls and the paddle. If the ball also burns, every brick it touches explodes as in §4. A broken brick is gone, so an Unstoppable ball cannot break the same brick twice.
 
 ### 6. Laser
 
@@ -239,7 +239,7 @@ When a ball with Thru touches a brick, the brick breaks, but the ball is not pus
 
 ### 7. When effects are cleared
 
-*   **Every new serve** clears everything: fire and Thru charges, the `fire` and `thru` flags of every ball, the laser time and all shots.
+*   **Every new serve** clears everything: fire and Unstoppable charges, the `fire` and `unstoppable` flags of every ball, the laser time and all shots.
 
     A lost life and a cleared level always lead to a new serve, or to the end of the game. Nothing counts down in between, and the marks, cannons and shots are drawn only in Serve and Play, so one clean-up at the serve is enough.
 *   **Pausing** freezes everything; nothing counts down.
@@ -252,8 +252,8 @@ All new state is part of the game state:
 | What | Where |
 |---|---|
 | Kind per brick and per capsule | brick and capsule |
-| `fire` and `thru` flags | each ball |
-| fire charges and Thru charges (0–3 each), laser time (0–500 frames) | one new group, `Powers`, in the game |
+| `fire` and `unstoppable` flags | each ball |
+| fire charges and Unstoppable charges (0–3 each), laser time (0–500 frames) | one new group, `Powers`, in the game |
 | up to 6 shots, each with an active flag, x and y | the same group |
 
 **Checksum:**
@@ -271,24 +271,24 @@ All new state is part of the game state:
 
 The platform draws everything from the game state, through the existing overlay (`render_overlay`), so nothing new becomes a sprite. `render_overlay` already draws nothing while a message box or full-screen art is up, so marks, cannons and shots show only in Serve and Play.
 
-*   **Capsules.** 16×8 instead of 12×6: a solid white capsule with rounded corners and a black letter, **M** multiball, **F** Fireball, **T** Thru, **L** Laser. (The author chose letters over symbols after seeing the first M7 build, 2026-11-29.)
+*   **Capsules.** 16×8 instead of 12×6: a solid white capsule with rounded corners and a black letter, **M** multiball, **F** Fireball, **U** Unstoppable, **L** Laser. (The author chose letters over symbols after seeing the first M7 build, and renamed Thru to Unstoppable during M9, 2026-11-29; its letter is U.)
 
     The catch area in the core grows to 16×8 as well, so what you see is what catches. This also makes every capsule, multiball included, a little easier to catch than today.
-*   **The paddle.** While fire charges wait, flames rise from the paddle, taller with more charges (1–3), animated. (First built as small F marks; the author found them boring, 2026-11-29.) Thru's look is decided in M9.
-*   **Banner.** Catching a capsule shows its name (MULTIBALL, FIREBALL, THRU, LASER) in large black letters, like a pinball machine: a white glow with edges slanted like "/", faded at its edges with a Bayer dither, sweeps the screen from the left edge to the right edge in about 0.3 s; letters under it are black, and once it has passed they glow white and fade out over about 0.25 s (an afterglow). Unlit parts are transparent. Balls and capsules are drawn over it. The catch event carries the caught kind for this (`Event.data`; for an explosion, `data` is the cell mask). A voice call-out per kind is planned once the game has sound. 1–3 marks show how many charges wait. With Laser, a short cannon sits at each end and blinks during the last second.
-*   **Balls.** Four looks, all 7×7: plain, burning, Thru, and burning with Thru.
+*   **The paddle.** While fire charges wait, flames rise from the paddle, taller with more charges (1–3), animated. (First built as small F marks; the author found them boring, 2026-11-29.) Unstoppable's look is decided in M9.
+*   **Banner.** Catching a capsule shows its name (MULTIBALL, FIREBALL, UNSTOPPABLE, LASER) in large black letters, like a pinball machine: a white glow with edges slanted like "/", faded at its edges with a Bayer dither, sweeps the screen from the left edge to the right edge in about 0.3 s; letters under it are black, and once it has passed they glow white and fade out over about 0.25 s (an afterglow). Unlit parts are transparent. Balls and capsules are drawn over it. The catch event carries the caught kind for this (`Event.data`; for an explosion, `data` is the cell mask). A voice call-out per kind is planned once the game has sound. 1–3 marks show how many charges wait. With Laser, a short cannon sits at each end and blinks during the last second.
+*   **Balls.** Four looks, all 7×7: plain, burning, Unstoppable, and burning with Unstoppable.
 *   **Shots.** Thin 1×6 white lines.
 *   **Explosion.** Each broken cell flashes, one burst of 12 particles flies out from the centre (instead of one burst per brick), and the screen shakes as it does today for a broken brick. The shake respects Reduce Flashing, the Playdate's accessibility setting, as today.
 *   **Art.** The new images (the capsule table, the ball table and the paddle marks) are generated by `tools/make_art.py`, matching the existing ball and capsule art.
 
 ### 10. Frame time
 
-The worst case is 9 balls that are all burning and Thru, inside the bricks, with Laser firing. The rules in the core never change under load.
+The worst case is 9 balls that are all burning and Unstoppable, inside the bricks, with Laser firing. The rules in the core never change under load.
 
 **Stress runs the normal Play step.** It no longer keeps its own copy of the game step. Each frame it:
 
 *   feeds the normal input, with A pressed while Laser is active
-*   tops up the state: every ball has `fire` and `thru`, both charge counts are full, and the laser time is full
+*   tops up the state: every ball has `fire` and `unstoppable`, both charge counts are full, and the laser time is full
 *   after the step, refills bricks and capsules and skips the lost-life and level-clear checks
 
 So Stress measures the same code the player runs, and later power-ups need no Stress copy.
@@ -304,7 +304,7 @@ So Stress measures the same code the player runs, and later power-ups need no St
 | Risk | Where it is handled | Mitigation |
 |---|---|---|
 | Frames over 25 ms with explosions | §10 | Stress runs the real game step at every milestone; one pre-approved fallback (centre-only flash); measure before any further cut |
-| Clearing the level too fast | §3, Open Questions | split copies are plain; fallback: Thru limited to a number of bricks per trip |
+| Clearing the level too fast | §3, Open Questions | split copies are plain; fallback: Unstoppable limited to a number of bricks per trip |
 | Event list overflow | §4 | one event per explosion; a lost event loses only an effect, never game state |
 | A field forgotten in the checksum | §8 | field-by-field checksum test, with its list next to the `Powers` definition |
 | Recordings across milestones | §8 | a recording replays only on its own build; the reference recording is made again each milestone |
@@ -335,12 +335,12 @@ These are the document updates for every milestone. Items 64 and 65 in the plan 
 ### Split copies keep their effects
 
 *   **Pros**: Three burning balls from one, which is the biggest spectacle.
-*   **Cons**: A burning Thru ball that splits twice gives 9 burning Thru balls, each cutting a path of explosions up and down the bricks. That clears a 70-brick level about as fast as chain explosions would, and the speed-up arrives within one or two trips.
-*   **Reason for Rejection**: The author chose plain copies. Two other limits were considered: Thru limited to a number of bricks, and copies keeping only Fire. Both were rejected as less simple.
+*   **Cons**: A burning Unstoppable ball that splits twice gives 9 burning Unstoppable balls, each cutting a path of explosions up and down the bricks. That clears a 70-brick level about as fast as chain explosions would, and the speed-up arrives within one or two trips.
+*   **Reason for Rejection**: The author chose plain copies. Two other limits were considered: Unstoppable limited to a number of bricks, and copies keeping only Fire. Both were rejected as less simple.
 
 ### All eight power-ups in one go
 
-The eight are Fireball, Thru, Laser, Catch, Expand, Safety net, Slow and Extra life.
+The eight are Fireball, Unstoppable, Laser, Catch, Expand, Safety net, Slow and Extra life.
 
 *   **Pros**: The full set is there at once.
 *   **Cons**:
@@ -358,7 +358,7 @@ The eight are Fireball, Thru, Laser, Catch, Expand, Safety net, Slow and Extra l
     *   Players would meet different power-ups in the same place.
 *   **Reason for Rejection**: The author wants every player to get the same capsules. One kind per brick, written as a letter, does that with no new machinery.
 
-### Thru limited by time or by a number of bricks
+### Unstoppable limited by time or by a number of bricks
 
 *   **Pros**: The strength can be tuned precisely.
 *   **Cons**: An invisible limit ends without warning, which feels like a bug. A brick count also needs one more number per ball.
@@ -394,7 +394,7 @@ The eight are Fireball, Thru, Laser, Catch, Expand, Safety net, Slow and Extra l
 
 *   **Pros**: Matches how single bricks work today.
 *   **Cons**:
-    *   A burning Thru ball can break up to 9 bricks per brick it touches. With several such balls, that overflows the 96-slot event list.
+    *   A burning Unstoppable ball can break up to 9 bricks per brick it touches. With several such balls, that overflows the 96-slot event list.
     *   One burst of 6–8 particles per brick would need up to 72 particles per explosion, more than the whole 64-particle pool.
 *   **Reason for Rejection**: One explosion event that lists its broken cells, with one burst, is expected to read just as well at a fraction of the cost.
 
@@ -429,7 +429,7 @@ The cuts were: at most 4 particle bursts per frame, a shake that doesn't restart
 
 *   **Pros**: Shapes (three dots, a flame, an arrow, two bars) say what the power-up does.
 *   **Cons**: At 16×8 the shapes were hard to tell apart, and the arrow and the flame read alike.
-*   **Reason for Rejection**: Built first in M7; the author chose letters (M, F, T, L) after seeing it. Later power-ups that share a first letter (Slow and Safety net, Expand and Extra life) will need another letter or a bigger capsule.
+*   **Reason for Rejection**: Built first in M7; the author chose letters (M, F, U, L) after seeing it. Later power-ups that share a first letter (Slow and Safety net, Expand and Extra life) will need another letter or a bigger capsule.
 
 ### Steering (push and pull the ball with the crank)
 
@@ -480,7 +480,7 @@ The work is four milestones, M7 to M10. Each ends with `make` passing, the autho
 
 ### M7: Groundwork (power-up kinds, capsules you can tell apart)
 
-M7's purpose is to see the four capsules on the device before any effect is built. `F`, `T` and `L` capsules fall and can be caught, but catching them only sends the catch event and does nothing else, until their own milestone.
+M7's purpose is to see the four capsules on the device before any effect is built. `F`, `U` and `L` capsules fall and can be caught, but catching them only sends the catch event and does nothing else, until their own milestone.
 
 #### 35. `src/config.h` (Modify)
 
@@ -489,13 +489,13 @@ M7's purpose is to see the four capsules on the device before any effect is buil
 
 #### 36. `src/core/types.h` (Modify)
 
-*   `typedef enum { POWER_NONE, POWER_MULTIBALL, POWER_FIRE, POWER_THRU, POWER_LASER } PowerKind;`
+*   `typedef enum { POWER_NONE, POWER_MULTIBALL, POWER_FIRE, POWER_UNSTOPPABLE, POWER_LASER } PowerKind;`
 *   `Brick`: replace `bool drops_capsule` with `uint8_t power` (a `PowerKind`; `POWER_NONE` for a plain brick).
 *   `Capsule`: add `uint8_t power` as its last field.
 
 #### 37. `src/core/level.c`, `src/core/level.h` (Modify)
 
-*   `level_load`: every letter except `.` makes a living brick, and the letter sets `Brick.power` (`#` → `POWER_NONE`, `*` → multiball, `F`, `T`, `L`).
+*   `level_load`: every letter except `.` makes a living brick, and the letter sets `Brick.power` (`#` → `POWER_NONE`, `*` → multiball, `F`, `U`, `L`).
 *   `level_check` accepts the new letters, and its capsule-brick limit (at most `MAX_CAPSULES`) counts all four kinds.
 *   The header comment lists the letters.
 
@@ -514,7 +514,7 @@ M7's purpose is to see the four capsules on the device before any effect is buil
 
 *   `catch_capsules` handles each caught kind in slot order and pushes `EVENT_CAPSULE_CAUGHT` for each:
     *   `POWER_MULTIBALL`: as today.
-    *   `POWER_FIRE`, `POWER_THRU`, `POWER_LASER`: nothing else yet.
+    *   `POWER_FIRE`, `POWER_UNSTOPPABLE`, `POWER_LASER`: nothing else yet.
 *   **Stress runs the normal Play step** (§10). `step_stress` stops being a copy of `step_play`. Stress calls the normal step, then refills bricks and capsules, and skips the lost-life and level-clear checks. Its capsule refill cycles through all four kinds by slot.
 
 #### 40. `src/core/replay_format.c`, `src/core/replay_format.h` (Modify)
@@ -544,19 +544,19 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 
 #### 42. `src/platform/render.c` (Modify)
 
-*   Load `images/capsule` as a 4-frame table (`capsule-table-16-8.png`) with `art_load_table`, following the existing `brick_table` pattern. The frames are 0 multiball, 1 fire, 2 Thru, 3 laser.
+*   Load `images/capsule` as a 4-frame table (`capsule-table-16-8.png`) with `art_load_table`, following the existing `brick_table` pattern. The frames are 0 multiball, 1 fire, 2 Unstoppable, 3 laser.
 *   Draw each falling capsule with the frame for its kind. A capsule with `POWER_NONE` is not drawn.
 *   If the table is missing, every kind uses the existing placeholder capsule (`make_capsule_bitmap`, drawn in code; it already sizes itself from `CAPSULE_W` and `CAPSULE_H`).
 *   `sync_bricks` checks `power != POWER_NONE` where it checked `drops_capsule`.
 
 #### 43. `tools/make_art.py`, `Source/images/` (Modify)
 
-*   `make_capsule` writes `capsule-table-16-8.png` using the existing `table()` and `img_from()` helpers. Each frame is a solid white 16×8 capsule with rounded corners and a black 6 px letter: M, F, T, L.
+*   `make_capsule` writes `capsule-table-16-8.png` using the existing `table()` and `img_from()` helpers. Each frame is a solid white 16×8 capsule with rounded corners and a black 6 px letter: M, F, U, L.
 *   Delete `capsule.png`.
 
 #### 44. `tools/replay.c` (Modify)
 
-*   Print each capsule's kind and show the kinds in the brick map (`*`, `F`, `T`, `L`). The kind of a caught capsule is read from the game state.
+*   Print each capsule's kind and show the kinds in the brick map (`*`, `F`, `U`, `L`). The kind of a caught capsule is read from the game state.
 
 #### 45. Tests (Modify)
 
@@ -567,7 +567,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 *   **`tests/test_game.c`:**
     *   `drop_capsule_on_paddle` and the two `Capsule` literals in `test_capsules_fall_together` set `power = POWER_MULTIBALL`
     *   existing checks of `drops_capsule` use `power`
-    *   a caught `F`, `T` or `L` capsule sends the catch event and changes nothing else
+    *   a caught `F`, `U` or `L` capsule sends the catch event and changes nothing else
     *   two different kinds caught on the same frame are handled in slot order
     *   a capsule with `POWER_NONE` is ignored
 *   **`tests/test_replay.c`:**
@@ -587,7 +587,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 #### 46. `src/config.h` (Modify)
 
 *   `MAX_CHARGES` 3, `FX_EXPLOSION_PARTICLES` 12.
-*   Rename `CAPSULE_CAP_POINTS` to `POWER_CAP_POINTS` (100). It is used for a multiball catch at 9 balls and a fire or Thru catch at 3 charges. Rename its use in `tests/test_game.c` too.
+*   Rename `CAPSULE_CAP_POINTS` to `POWER_CAP_POINTS` (100). It is used for a multiball catch at 9 balls and a fire or Unstoppable catch at 3 charges. Rename its use in `tests/test_game.c` too.
 
 #### 47. `src/core/types.h` (Modify)
 
@@ -617,7 +617,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 
 #### 51. `src/platform/render.c` (Modify)
 
-*   **Ball looks.** Load `images/ball` as a 4-frame table (`ball-table-7-7.png`): 0 plain, 1 fire, 2 Thru, 3 fire and Thru. `render_overlay` picks the frame from the ball's flags. If the table is missing, all balls use the plain ball.
+*   **Ball looks.** Load `images/ball` as a 4-frame table (`ball-table-7-7.png`): 0 plain, 1 fire, 2 Unstoppable, 3 fire and Unstoppable. `render_overlay` picks the frame from the ball's flags. If the table is missing, all balls use the plain ball.
 *   **Paddle marks.** In `render_overlay`, draw the paddle flames (`images/paddle-fire`, `paddle-fire-table-48-12.png`: 3 heights × 3 animation frames) on the paddle top, and the capsule banner (`images/banner`, `banner-table-400-32.png`). Each mark gets its own `addDirtyRect`, so it leaves no trail as the paddle moves. If the table is missing, the marks are small filled squares.
 
 #### 52. `src/platform/fx.c` (Modify)
@@ -668,46 +668,46 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
     *   After you lose a life, does the next serve start plain (CUJ 5)?
 *   **Pass:** all four questions are yes, and Stress passes with every ball burning. If Stress fails, apply the fallback in §10 and run it again.
 
-### M9: Thru
+### M9: Unstoppable
 
 #### 56. `src/core/types.h`, `src/core/physics.c`, `src/core/game.c`, `src/core/replay_format.c` (Modify)
 
-*   `Ball` gains `bool thru`; `Powers` gains `int thru_charges`.
-*   The paddle hand-over and the split handle `thru` exactly like `fire`.
-*   `collide_bricks`: when the ball has `thru`, break each overlapped brick (or explode it, if the ball also burns), but skip the push-out and the reflection.
-*   `catch_capsules`: `POWER_THRU` works like `POWER_FIRE`.
-*   `powers_reset` clears `thru`.
-*   Stress also sets `thru` on every ball, and keeps `thru_charges` full.
+*   `Ball` gains `bool unstoppable`; `Powers` gains `int unstoppable_charges`.
+*   The paddle hand-over and the split handle `unstoppable` exactly like `fire`.
+*   `collide_bricks`: when the ball has `unstoppable`, break each overlapped brick (or explode it, if the ball also burns), but skip the push-out and the reflection.
+*   `catch_capsules`: `POWER_UNSTOPPABLE` works like `POWER_FIRE`.
+*   `powers_reset` clears `unstoppable`.
+*   Stress also sets `unstoppable` on every ball, and keeps `unstoppable_charges` full.
 *   `mix_powers` and the per-ball hash add both fields. Update the field list next to `Powers`.
 
 #### 57. `src/platform/render.c` (Modify)
 
-*   One T mark per Thru charge, in the same row after the F marks.
+*   While Unstoppable charges wait, chevrons (^) rise at both ends of the paddle, one per charge in each column, drawn XOR so they show over the flames.
 *   Ball frames 2 and 3 are already in the table from M8.
 
 #### 58. Tests (Modify)
 
 *   **`tests/test_physics.c`:**
-    *   a Thru ball passes through a column of bricks without changing direction
+    *   an Unstoppable ball passes through a column of bricks without changing direction
     *   it still bounces off the walls and the paddle
-    *   a burning Thru ball explodes every brick on its path
+    *   a burning Unstoppable ball explodes every brick on its path
 *   **`tests/test_game.c`:**
-    *   the Thru trip ends at the paddle
-    *   split copies don't get `thru`
-    *   `enter_serve` clears `thru`
+    *   the Unstoppable trip ends at the paddle
+    *   split copies don't get `unstoppable`
+    *   `enter_serve` clears `unstoppable`
 *   **`tests/test_replay.c`:**
-    *   the checksum field test covers `thru_charges` and `Ball.thru`
-    *   the Stress test passes with every ball burning and Thru
+    *   the checksum field test covers `unstoppable_charges` and `Ball.unstoppable`
+    *   the Stress test passes with every ball burning and Unstoppable
 
 **M9 exam.**
 
-*   **Claude checks:** `make` passes. In the Simulator, Thru behaves as in CUJ 2.
+*   **Claude checks:** `make` passes. In the Simulator, Unstoppable behaves as in CUJ 2.
 *   **Author checks on the device:**
-    *   Catch a `T` capsule. Do you see the T mark?
+    *   Catch a `U` capsule. Do you see the chevrons rising at the paddle's ends, and the UNSTOPPABLE banner?
     *   Does the next ball tunnel through the bricks without bouncing, up and back down?
-    *   With both Fireball and Thru, do you get a path of explosions?
+    *   With both Fireball and Unstoppable, do you get a path of explosions?
     *   Does it clear too much? (That is the open question; the fallback is a brick limit.)
-*   **Pass:** the marks and looks read clearly, and Stress passes with every ball burning and Thru.
+*   **Pass:** the marks and looks read clearly, and Stress passes with every ball burning and Unstoppable.
 
 ### M10: Laser
 
@@ -767,7 +767,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
     *   Does A fire two shots that each break one brick?
     *   Do the cannons blink in the last second and then disappear, 10 seconds after the catch?
     *   After you lose a life, is everything cleared (CUJ 5)?
-*   **Pass:** all four questions are yes, and Stress passes with every ball burning and Thru, and Laser firing.
+*   **Pass:** all four questions are yes, and Stress passes with every ball burning and Unstoppable, and Laser firing.
 
 ### Documents (with each milestone)
 

@@ -277,7 +277,7 @@ Serve or Play ─crank docked─► Paused ─crank undocked─► back to the s
 
 ### 8. Multiball
 
-Power-ups beyond multiball (Fireball, Thru, Laser) are designed in [powerups.md](powerups.md).
+Power-ups beyond multiball (Fireball, Unstoppable, Laser) are designed in [powerups.md](powerups.md).
 
 *   Capsule bricks drop a capsule when broken. A multiball capsule brick is `*` in the level file.
 *   **Any number of capsules can fall at once.** There are `MAX_CAPSULES` (16) slots, and `level_check` rejects a level with more than 16 capsule bricks, so a free slot always exists. Several catches on one frame each count, in slot order.
@@ -531,7 +531,7 @@ Each alternative below was raised during the brainstorm or drafting and turned d
 
 *   **Pros**: ready for more power-ups.
 *   **Cons**: multiball has no timer and doesn't use the "on expire" hook. One example can't show what a general interface needs.
-*   **Reason for rejection**: deferred until a second power-up exists (decision D4 in concepts_brief.md). **Replaced** by [powerups.md](powerups.md), which adds Fireball, Thru and Laser.
+*   **Reason for rejection**: deferred until a second power-up exists (decision D4 in concepts_brief.md). **Replaced** by [powerups.md](powerups.md), which adds Fireball, Unstoppable and Laser.
 
 ### Music that follows the pace
 

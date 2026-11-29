@@ -27,6 +27,7 @@ typedef struct {
 	float x, y;    // centre
 	float vx, vy;  // px/frame; length equals the game speed
 	bool fire;     // burning for this trip (until its next paddle bounce)
+	bool unstoppable;     // breaks bricks without bouncing, for this trip
 } Ball;
 
 typedef struct {
@@ -40,7 +41,7 @@ typedef enum {
 	POWER_NONE,
 	POWER_MULTIBALL,
 	POWER_FIRE,
-	POWER_THRU,
+	POWER_UNSTOPPABLE,
 	POWER_LASER,
 	POWER_KIND_COUNT,
 } PowerKind;
@@ -83,9 +84,10 @@ typedef struct {
 // Power-up state carried by the paddle. See docs/designs/powerups.md.
 // Every field here is in the checksum: when adding one, add it to mix_powers
 // (core/replay_format.c) and to test_checksum_covers_powers (tests/test_replay.c).
-// Covered now: fire_charges, and Ball.fire.
+// Covered now: fire_charges, unstoppable_charges, Ball.fire, Ball.unstoppable.
 typedef struct {
 	int fire_charges;   // 0..MAX_CHARGES
+	int unstoppable_charges;   // 0..MAX_CHARGES
 } Powers;
 
 typedef enum {

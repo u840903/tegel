@@ -356,8 +356,8 @@ static void test_every_ball_splits_highest_first(void)
 	EventList ev = { 0 };
 	start_and_launch(&g, &ev);
 	g.ball_count = 2;
-	g.balls[0] = (Ball){ 100.0f, 150.0f, 0.0f, -g.speed, false };
-	g.balls[1] = (Ball){ 300.0f, 90.0f, 0.0f, g.speed, false };
+	g.balls[0] = (Ball){ 100.0f, 150.0f, 0.0f, -g.speed, false, false };
+	g.balls[1] = (Ball){ 300.0f, 90.0f, 0.0f, g.speed, false, false };
 	CHECK(game_spawn_multiball(&g));
 	CHECK(g.ball_count == 6);
 	// The highest ball's copies come first, then the other ball's.
@@ -366,8 +366,8 @@ static void test_every_ball_splits_highest_first(void)
 
 	// Tie: the lowest index splits first.
 	g.ball_count = 2;
-	g.balls[0] = (Ball){ 100.0f, 90.0f, 0.0f, -g.speed, false };
-	g.balls[1] = (Ball){ 300.0f, 90.0f, 0.0f, -g.speed, false };
+	g.balls[0] = (Ball){ 100.0f, 90.0f, 0.0f, -g.speed, false, false };
+	g.balls[1] = (Ball){ 300.0f, 90.0f, 0.0f, -g.speed, false, false };
 	CHECK(game_spawn_multiball(&g));
 	CHECK(g.balls[2].x == 100.0f);
 	CHECK(g.balls[4].x == 300.0f);
@@ -375,10 +375,10 @@ static void test_every_ball_splits_highest_first(void)
 	// Near the cap: 4 balls have room for 5 more. The two highest split
 	// fully, the third gets one copy, the lowest does not split.
 	g.ball_count = 4;
-	g.balls[0] = (Ball){ 50.0f, 200.0f, 0.0f, -g.speed, false };
-	g.balls[1] = (Ball){ 150.0f, 60.0f, 0.0f, -g.speed, false };
-	g.balls[2] = (Ball){ 250.0f, 100.0f, 0.0f, -g.speed, false };
-	g.balls[3] = (Ball){ 350.0f, 150.0f, 0.0f, -g.speed, false };
+	g.balls[0] = (Ball){ 50.0f, 200.0f, 0.0f, -g.speed, false, false };
+	g.balls[1] = (Ball){ 150.0f, 60.0f, 0.0f, -g.speed, false, false };
+	g.balls[2] = (Ball){ 250.0f, 100.0f, 0.0f, -g.speed, false, false };
+	g.balls[3] = (Ball){ 350.0f, 150.0f, 0.0f, -g.speed, false, false };
 	CHECK(game_spawn_multiball(&g));
 	CHECK(g.ball_count == MAX_BALLS);
 	CHECK(g.balls[4].x == 150.0f && g.balls[5].x == 150.0f);
@@ -479,7 +479,7 @@ static void test_capsules_fall_together(void)
 	// Two capsules caught on the same frame: both count, every ball splits twice.
 	capsules_clear(&g);
 	g.ball_count = 1;
-	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false };
+	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
 	for (int i = 0; i < 2; i++)
 		g.capsules[i] = (Capsule){ true, g.paddle.x, PADDLE_Y - PADDLE_H / 2.0f - CAPSULE_H / 2.0f, POWER_MULTIBALL };
 	step(&g, no_input(), &ev);
@@ -494,15 +494,15 @@ static void put_capsule_on_paddle(Game* g, int slot, PowerKind power)
 	g->capsules[slot] = (Capsule){ true, g->paddle.x, PADDLE_Y - PADDLE_H / 2.0f - CAPSULE_H / 2.0f, (uint8_t)power };
 }
 
-// Until their own milestones, Thru and Laser catches only send the catch event. A capsule with POWER_NONE is ignored.
+// Until its own milestone, a Laser catch only sends the catch event. A capsule with POWER_NONE is ignored.
 static void test_capsule_kinds(void)
 {
-	static const PowerKind KINDS[2] = { POWER_THRU, POWER_LASER };
-	for (int k = 0; k < 2; k++) {
+	static const PowerKind KINDS[1] = { POWER_LASER };
+	for (int k = 0; k < 1; k++) {
 		Game g;
 		EventList ev = { 0 };
 		start_and_launch(&g, &ev);
-		g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false };
+		g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
 		put_capsule_on_paddle(&g, 0, KINDS[k]);
 		int score = g.score;
 		step(&g, no_input(), &ev);
@@ -516,7 +516,7 @@ static void test_capsule_kinds(void)
 	Game g;
 	EventList ev = { 0 };
 	start_and_launch(&g, &ev);
-	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false };
+	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
 	put_capsule_on_paddle(&g, 0, POWER_NONE);
 	step(&g, no_input(), &ev);
 	CHECK(!g.capsules[0].active);
@@ -537,7 +537,7 @@ static void test_capsule_kinds(void)
 // Send ball 0 straight down onto the paddle centre; it bounces this frame.
 static void ball_onto_paddle(Game* g, int i)
 {
-	g->balls[i] = (Ball){ g->paddle.x, PADDLE_Y - PADDLE_H / 2.0f - BALL_R - 1.0f, 0.0f, g->speed, g->balls[i].fire };
+	g->balls[i] = (Ball){ g->paddle.x, PADDLE_Y - PADDLE_H / 2.0f - BALL_R - 1.0f, 0.0f, g->speed, g->balls[i].fire, g->balls[i].unstoppable };
 }
 
 static void test_fire_charges(void)
@@ -545,7 +545,7 @@ static void test_fire_charges(void)
 	Game g;
 	EventList ev = { 0 };
 	start_and_launch(&g, &ev);
-	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false };
+	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
 
 	// A catch puts a charge on the paddle; the ball in the air does not burn.
 	put_capsule_on_paddle(&g, 0, POWER_FIRE);
@@ -566,7 +566,7 @@ static void test_fire_charges(void)
 	CHECK(!g.balls[0].fire);
 
 	// Charges stop at 3; a 4th catch gives points.
-	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false };
+	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
 	for (int k = 0; k < 3; k++) {
 		put_capsule_on_paddle(&g, 0, POWER_FIRE);
 		step(&g, no_input(), &ev);
@@ -596,6 +596,55 @@ static void test_fire_charges(void)
 	CHECK(g.powers.fire_charges == 0);
 	for (int i = 0; i < MAX_BALLS; i++)
 		CHECK(!g.balls[i].fire);
+}
+
+static void test_unstoppable_charges(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
+
+	// A T catch adds a Unstoppable charge; fire and Unstoppable are separate.
+	put_capsule_on_paddle(&g, 0, POWER_UNSTOPPABLE);
+	step(&g, no_input(), &ev);
+	CHECK(g.powers.unstoppable_charges == 1 && g.powers.fire_charges == 0);
+	put_capsule_on_paddle(&g, 0, POWER_FIRE);
+	step(&g, no_input(), &ev);
+
+	// One ball takes both.
+	ball_onto_paddle(&g, 0);
+	step(&g, no_input(), &ev);
+	CHECK(g.balls[0].unstoppable && g.balls[0].fire);
+	CHECK(g.powers.unstoppable_charges == 0 && g.powers.fire_charges == 0);
+
+	// Split copies don't get Unstoppable.
+	g.balls[0].y = 150.0f;
+	g.balls[0].vy = -g.speed;
+	put_capsule_on_paddle(&g, 0, POWER_MULTIBALL);
+	step(&g, no_input(), &ev);
+	CHECK(g.ball_count == 3);
+	CHECK(g.balls[0].unstoppable && !g.balls[1].unstoppable && !g.balls[2].unstoppable);
+
+	// The trip ends at the paddle.
+	ball_onto_paddle(&g, 0);
+	step(&g, no_input(), &ev);
+	CHECK(!g.balls[0].unstoppable && !g.balls[0].fire);
+
+	// Charges stop at 3; a new serve clears them and every ball's Unstoppable.
+	for (int k = 0; k < 4; k++) {
+		put_capsule_on_paddle(&g, 0, POWER_UNSTOPPABLE);
+		step(&g, no_input(), &ev);
+	}
+	CHECK(g.powers.unstoppable_charges == MAX_CHARGES);
+	g.balls[1].unstoppable = true;
+	for (int i = 0; i < g.ball_count; i++) { g.balls[i].y = SCREEN_H + 10.0f; g.balls[i].vy = 1.0f; }
+	for (int i = 0; i < 200 && g.state != STATE_SERVE; i++)
+		step(&g, no_input(), &ev);
+	CHECK(g.state == STATE_SERVE);
+	CHECK(g.powers.unstoppable_charges == 0);
+	for (int i = 0; i < MAX_BALLS; i++)
+		CHECK(!g.balls[i].unstoppable);
 }
 
 static void test_lives_with_multiball(void)
@@ -647,5 +696,6 @@ void test_game(void)
 	test_capsules_fall_together();
 	test_capsule_kinds();
 	test_fire_charges();
+	test_unstoppable_charges();
 	test_lives_with_multiball();
 }

@@ -49,7 +49,7 @@
 #define POINTS_BRICK        10
 #define LIFE_BONUS          500
 #define POWER_CAP_POINTS    100   // a catch at the cap: 9 balls, or 3 charges
-#define MAX_CHARGES         3     // fire charges waiting on the paddle
+#define MAX_CHARGES         3     // fire or Unstoppable charges waiting on the paddle (each)
 
 // Capsule (px, px/frame). Used from M5.
 #define CAPSULE_W           16.0f

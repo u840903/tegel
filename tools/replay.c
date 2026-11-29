@@ -42,7 +42,7 @@ static const char* event_name(EventType t)
 }
 
 // Level symbols per PowerKind, as in the level files.
-static const char POWER_SYMBOLS[POWER_KIND_COUNT] = { '#', '*', 'F', 'T', 'L' };
+static const char POWER_SYMBOLS[POWER_KIND_COUNT] = { '#', '*', 'F', 'U', 'L' };
 
 static const char* power_name(uint8_t power)
 {
@@ -50,7 +50,7 @@ static const char* power_name(uint8_t power)
 	case POWER_NONE: return "none";
 	case POWER_MULTIBALL: return "multiball";
 	case POWER_FIRE: return "fire";
-	case POWER_THRU: return "thru";
+	case POWER_UNSTOPPABLE: return "unstoppable";
 	case POWER_LASER: return "laser";
 	}
 	return "?";
@@ -74,10 +74,10 @@ static void print_state(const Game* g, uint32_t frame)
 	print_settings(&g->settings);
 	printf("\nspeed %.3f, paddle x %.3f\n", (double)g->speed, (double)g->paddle.x);
 	for (int i = 0; i < g->ball_count; i++)
-		printf("ball %d: x %.3f y %.3f vx %.4f vy %.4f%s\n", i, (double)g->balls[i].x,
+		printf("ball %d: x %.3f y %.3f vx %.4f vy %.4f%s%s\n", i, (double)g->balls[i].x,
 		       (double)g->balls[i].y, (double)g->balls[i].vx, (double)g->balls[i].vy,
-		       g->balls[i].fire ? " fire" : "");
-	printf("powers: fire charges %d\n", g->powers.fire_charges);
+		       g->balls[i].fire ? " fire" : "", g->balls[i].unstoppable ? " unstoppable" : "");
+	printf("powers: fire charges %d, unstoppable charges %d\n", g->powers.fire_charges, g->powers.unstoppable_charges);
 	for (int i = 0; i < MAX_CAPSULES; i++)
 		if (g->capsules[i].active)
 			printf("capsule %d: %s at x %.1f y %.1f\n", i, power_name(g->capsules[i].power),

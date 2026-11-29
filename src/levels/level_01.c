@@ -1,7 +1,7 @@
 #include "levels/level_list.h"
 
 // 8 rows of 16. '.' empty, '#' brick; capsule bricks: '*' multiball,
-// 'F' Fireball, 'T' Thru, 'L' Laser.
+// 'F' Fireball, 'U' Unstoppable, 'L' Laser.
 //
 // Built to get the ball on top of the wall early:
 // - Columns 2 and 13 are open shafts from the bottom to the top.
@@ -15,12 +15,12 @@ const Level LEVEL_01 = {
 	"Level 1",
 	{
 		"................",
-		"##.*##F##T##L.##",
+		"##.*##F##U##L.##",
 		"##.##########.##",
 		"##.##########.##",
 		"##.##########.##",
 		"................",
-		"##.#F##*L##T#.##",
+		"##.#F##*L##U#.##",
 		"................",
 	},
 };

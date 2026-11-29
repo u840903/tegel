@@ -106,6 +106,7 @@ bool game_spawn_multiball(Game* game)
 	for (int k = 0; k < n && game->ball_count < MAX_BALLS; k++) {
 		Ball original = game->balls[order[k]];
 		original.fire = false;   // the copies are plain; only the original keeps its effects
+		original.unstoppable = false;
 		game->balls[game->ball_count++] = rotated(&original, SIN20, game->speed);
 		if (game->ball_count < MAX_BALLS)
 			game->balls[game->ball_count++] = rotated(&original, -SIN20, game->speed);
@@ -209,8 +210,8 @@ void explode(Game* game, int row, int col, EventList* events)
 }
 
 // Check the grid cells the ball overlaps, in row-major order. Every overlapped
-// brick breaks. The ball is pushed out of each one and reverses at most once
-// per axis per sub-step.
+// brick breaks (or explodes, for a burning ball). The ball is pushed out of each
+// one and reverses at most once per axis per sub-step, unless it has Unstoppable.
 static void collide_bricks(Game* game, Ball* ball, bool* flipped_x, bool* flipped_y,
                            EventList* events)
 {
@@ -238,6 +239,8 @@ static void collide_bricks(Game* game, Ball* ball, bool* flipped_x, bool* flippe
 				explode(game, row, col, events);
 			else
 				break_brick(game, row, col, events);
+			if (ball->unstoppable)
+				continue;   // Unstoppable: no push-out, no change of direction
 
 			// Which side was hit: compare the ball centre with the nearest point on the brick.
 			float nearest_x = clampf(ball->x, cx - BRICK_W / 2.0f, cx + BRICK_W / 2.0f);
@@ -262,6 +265,15 @@ static void collide_bricks(Game* game, Ball* ball, bool* flipped_x, bool* flippe
 			}
 		}
 	}
+}
+
+// Take one charge if any is waiting.
+static bool take_charge(int* charges)
+{
+	if (*charges <= 0)
+		return false;
+	(*charges)--;
+	return true;
 }
 
 static int substep_count(float speed)
@@ -325,12 +337,9 @@ bool ball_step(Game* game, int i, EventList* events)
 		    circle_overlaps_rect(ball->x, ball->y, BALL_R,
 		                         game->paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H)) {
 			bounce_off_paddle(ball, &game->paddle, game->speed, events);
-			// The trip ends; the ball takes a waiting charge for the next one.
-			ball->fire = false;
-			if (game->powers.fire_charges > 0) {
-				ball->fire = true;
-				game->powers.fire_charges--;
-			}
+			// The trip ends; the ball takes waiting charges for the next one.
+			ball->fire = take_charge(&game->powers.fire_charges);
+			ball->unstoppable = take_charge(&game->powers.unstoppable_charges);
 		}
 
 		// Stress scene: the bottom reflects, so no ball is ever lost.

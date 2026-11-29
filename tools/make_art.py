@@ -134,8 +134,8 @@ def round_ball():
 
 
 def make_ball():
-    """Ball looks, 7x7: 0 plain, 1 burning (spiky), 2 Thru (a ring),
-    3 burning with Thru (a spiky ring)."""
+    """Ball looks, 7x7: 0 plain, 1 burning (spiky), 2 Unstoppable (a ring),
+    3 burning with Unstoppable (a spiky ring)."""
     fire = img_from(["#..#..#",
                      ".#####.",
                      ".#####.",
@@ -143,7 +143,7 @@ def make_ball():
                      ".#####.",
                      ".#####.",
                      "#..#..#"], 7, 7)
-    thru = img_from(["  ###  ",
+    unstoppable = img_from(["  ###  ",
                      " #   # ",
                      "#     #",
                      "#     #",
@@ -157,7 +157,7 @@ def make_ball():
                      ".#   #.",
                      ".#####.",
                      "#..#..#"], 7, 7)
-    save(table([round_ball(), fire, thru, both]), "ball-table-7-7.png")
+    save(table([round_ball(), fire, unstoppable, both]), "ball-table-7-7.png")
 
 
 def make_paddle_fire():
@@ -198,15 +198,37 @@ BANNER_AFTERGLOW = 12                    # frames a letter keeps glowing after i
 BANNER_FRAMES = BANNER_SWEEP + BANNER_AFTERGLOW   # must match BANNER_ANIM_FRAMES in render.c
 
 
+def make_paddle_unstoppable():
+    """Chevrons rising at both ends of the paddle while Unstoppable charges wait: one
+    chevron per charge in each column, 3 counts (1, 2, 3 charges) x 4
+    animation frames, each 48x12. Frame index = (charges - 1) * 4 + frame.
+    The game draws it inverted (XOR), so it also shows over the flames."""
+    W, H, step = 48, 12, 4
+    chevron = ["..#..", ".#.#.", "#...#"]
+    frames = []
+    for count in (1, 2, 3):
+        for anim in range(4):
+            f = Image.new("RGBA", (W, H), CLEAR)
+            for n in range(count):
+                top = (H - 3 - n * step - anim) % H     # rises 1 px per frame, wraps
+                for x0 in (2, W - 7):
+                    for dy, row in enumerate(chevron):
+                        for dx, ch in enumerate(row):
+                            if ch == "#":
+                                f.putpixel((x0 + dx, (top + dy) % H), WHITE)
+            frames.append(f)
+    save(table(frames), "paddle-unstoppable-table-48-12.png")
+
+
 def make_banners(glyphs):
     """Pinball-style banners shown when a capsule is caught, one per kind in
-    PowerKind order (multiball, fire, Thru, laser). A white glow with slanted
+    PowerKind order (multiball, fire, Unstoppable, laser). A white glow with slanted
     edges (like "/") sweeps the screen from edge to edge, faded with a 4x4 Bayer dither; letters under it
     are black. Once it has passed, the letters glow white and fade out with
     the same dither. Unlit pixels are transparent. BANNER_FRAMES frames per
     kind, 400x32 each."""
     bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
-    words = ["MULTIBALL", "FIREBALL", "THRU", "LASER"]
+    words = ["MULTIBALL", "FIREBALL", "UNSTOPPABLE", "LASER"]
     radius = 64.0                                       # glow half-width, px
     slant = 0.75                                        # px of x per px of y: edges lean like "/"
     reach = radius + 16 * slant                         # how far past an edge the glow starts and ends
@@ -256,11 +278,11 @@ def make_paddle():
 def make_capsule():
     """Solid white 16x8 capsules with rounded corners and a black letter, one
     per power-up kind. Frame order matches PowerKind: M multiball, F Fireball,
-    T Thru, L Laser."""
+    U Unstoppable, L Laser."""
     letters = [
         ["#...#", "##.##", "#.#.#", "#...#", "#...#", "#...#"],
         ["####", "#...", "###.", "#...", "#...", "#..."],
-        ["#####", "..#..", "..#..", "..#..", "..#..", "..#.."],
+        ["#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
         ["#...", "#...", "#...", "#...", "#...", "####"],
     ]
     frames = []
@@ -373,6 +395,7 @@ def main():
     make_bricks()
     make_ball()
     make_paddle_fire()
+    make_paddle_unstoppable()
     make_paddle()
     make_capsule()
     make_particles()

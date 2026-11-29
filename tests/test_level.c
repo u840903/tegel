@@ -89,14 +89,14 @@ static void test_level_load_counts_bricks(void)
 static void test_level_letters(void)
 {
 	Level l = good_level();
-	l.rows[0] = "#*FTL.##########";
+	l.rows[0] = "#*FUL.##########";
 	LevelError err;
 	CHECK(level_check(&l, &err));
 
 	Game g;
 	memset(&g, 0, sizeof(g));
 	level_load(&l, &g);
-	static const uint8_t expect[5] = { POWER_NONE, POWER_MULTIBALL, POWER_FIRE, POWER_THRU, POWER_LASER };
+	static const uint8_t expect[5] = { POWER_NONE, POWER_MULTIBALL, POWER_FIRE, POWER_UNSTOPPABLE, POWER_LASER };
 	for (int c = 0; c < 5; c++) {
 		CHECK(g.bricks[0][c].alive);
 		CHECK(g.bricks[0][c].power == expect[c]);
@@ -111,7 +111,7 @@ static void test_level_letters(void)
 
 	// The capsule-brick limit counts every kind.
 	Level many = good_level();
-	many.rows[0] = "****FFFFTTTTLLLL";
+	many.rows[0] = "****FFFFUUUULLLL";
 	CHECK(level_check(&many, &err));
 	many.rows[1] = "L###############";
 	CHECK(!level_check(&many, &err));
