@@ -200,32 +200,25 @@ static LCDBitmap* make_capsule_bitmap(void)
 // ---- score bar --------------------------------------------------------------
 
 enum { LIFE_SIZE = 5, LIFE_STEP = 8, MAX_LIFE_SQUARES = 10 };
-// The score bar (the author's choices): the score at the left edge, the clock
-// at the right edge, LEVEL n/m and the lives centred in the two middle
-// quarters. The best score is shown on the title, not here.
-enum { SLASH_W = 7, BAR_COLUMN_W = (int)SCREEN_W / 4, BAR_MARGIN = 8 };
+// The score bar (the author's choices): the score at the left edge, the lives
+// in the middle, and "n/m · M:SS" (level, a dot, the clock) at the right edge.
+// The best score is shown on the title, not here.
+enum { SLASH_W = 7, BAR_MARGIN = 8, DOT_GAP = 6, DOT_SIZE = 2 };
 
-static int bar_column_x(int column, int width)
-{
-	return column * BAR_COLUMN_W + (BAR_COLUMN_W - width) / 2;
-}
-
-// "LEVEL n/m". The font has no '/', so the slash is a drawn line.
+// "n/m": the level of the levels. The font has no '/', so the slash is a drawn line.
 static int level_count_width(int level, int count)
 {
 	char buf[13];
-	char text[24] = "LEVEL ";
-	text_append(text, (int)sizeof(text), text_int(level, buf));
-	return text_width(text) + 1 + SLASH_W + text_width(text_int(count, buf));
+	int w = text_width(text_int(level, buf)) + 1 + SLASH_W;
+	return w + text_width(text_int(count, buf));
 }
 
 static void draw_level_count(int level, int count, int x, int y, int font_h)
 {
 	char buf[13];
-	char text[24] = "LEVEL ";
-	text_append(text, (int)sizeof(text), text_int(level, buf));
-	draw_text(text, x, y);
-	x += text_width(text) + 1;
+	const char* n = text_int(level, buf);
+	draw_text(n, x, y);
+	x += text_width(n) + 1;
 	pd->graphics->drawLine(x, y + font_h - 2, x + SLASH_W - 3, y, 1, kColorWhite);
 	draw_text(text_int(count, buf), x + SLASH_W, y);
 }
@@ -263,25 +256,30 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 
 	if (scorebar_bitmap != NULL)
 		pd->graphics->drawBitmap(scorebar_bitmap, x, y, kBitmapUnflipped);
-	// Score at the left edge, LEVEL n/m and lives in the middle quarters, clock at the right edge.
+	// Score at the left edge, lives in the middle, "n/m · M:SS" at the right edge.
 	int font_h = pd->graphics->getFontHeight(font);
 	int ty = y + ((int)SCOREBAR_H - 1 - font_h) / 2;
 	draw_text(text_int(shown_score, buf), x + BAR_MARGIN, ty);
 
-	if (shown_level >= 0)
-		draw_level_count(shown_level + 1, LEVEL_COUNT,
-		                 x + bar_column_x(1, level_count_width(shown_level + 1, LEVEL_COUNT)), ty, font_h);
 
 	int lives = shown_lives;
 	if (lives < 0) lives = 0;
 	if (lives > MAX_LIFE_SQUARES) lives = MAX_LIFE_SQUARES;
-	int lx = x + bar_column_x(2, lives * LIFE_STEP - (LIFE_STEP - LIFE_SIZE));
+	int lx = x + (int)SCREEN_W / 2 - (lives * LIFE_STEP - (LIFE_STEP - LIFE_SIZE)) / 2;
 	int ly = ty + (font_h - LIFE_SIZE) / 2;
 	for (int i = 0; i < lives; i++)
 		pd->graphics->fillRect(lx + i * LIFE_STEP, ly, LIFE_SIZE, LIFE_SIZE, kColorWhite);
 
-	if (shown_seconds >= 0)
-		draw_clock(shown_seconds, x + (int)SCREEN_W - BAR_MARGIN - clock_width(shown_seconds), ty, font_h);
+	if (shown_seconds >= 0 && shown_level >= 0) {
+		int level = shown_level + 1;
+		int cw = clock_width(shown_seconds);
+		int lw = level_count_width(level, LEVEL_COUNT);
+		int rx = x + (int)SCREEN_W - BAR_MARGIN - cw - DOT_GAP - DOT_SIZE - DOT_GAP - lw;
+		draw_level_count(level, LEVEL_COUNT, rx, ty, font_h);
+		rx += lw + DOT_GAP;
+		pd->graphics->fillRect(rx, ty + (font_h - 1) / 2 - DOT_SIZE / 2, DOT_SIZE, DOT_SIZE, kColorWhite);
+		draw_clock(shown_seconds, rx + DOT_SIZE + DOT_GAP, ty, font_h);
+	}
 
 	if (scorebar_bitmap == NULL)
 		pd->graphics->fillRect(x, y + (int)SCOREBAR_H - 1, (int)SCREEN_W, 1, kColorWhite);
