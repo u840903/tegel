@@ -74,7 +74,7 @@
 #define FX_TRAIL_LEN          3     // trail positions per ball
 #define FX_INVERT_FRAMES      2     // whole screen inverted on a lost life
 #define FX_EXPLOSION_PARTICLES 12   // one burst per explosion
-#define FX_BANNER_FRAMES      16    // capsule banner ("FIREBALL") sweep, frames on screen
+#define FX_BANNER_FRAMES      28    // capsule banner ("FIREBALL"): 16 sweep + 12 afterglow
 #define FX_FIRE_ANIM_TICKS    3     // frames per paddle-fire animation frame
 
 // Pool sizes

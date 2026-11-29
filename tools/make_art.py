@@ -193,35 +193,43 @@ def make_paddle_fire():
     save(table(frames), "paddle-fire-table-48-12.png")
 
 
-BANNER_FRAMES = 16   # must match BANNER_ANIM_FRAMES in src/platform/render.c
+BANNER_SWEEP = 16                        # frames for the glow to cross the screen
+BANNER_AFTERGLOW = 12                    # frames a letter keeps glowing after it
+BANNER_FRAMES = BANNER_SWEEP + BANNER_AFTERGLOW   # must match BANNER_ANIM_FRAMES in render.c
 
 
 def make_banners(glyphs):
     """Pinball-style banners shown when a capsule is caught, one per kind in
-    PowerKind order (multiball, fire, Thru, laser). Black letters on a white
-    glow that sweeps the screen from edge to edge, faded with a 4x4 Bayer
-    dither, so the letters show only as it passes over them. Unlit pixels
-    are transparent. BANNER_FRAMES frames per kind, 400x32 each."""
+    PowerKind order (multiball, fire, Thru, laser). A white glow sweeps the
+    screen from edge to edge, faded with a 4x4 Bayer dither; letters under it
+    are black. Once it has passed, the letters glow white and fade out with
+    the same dither. Unlit pixels are transparent. BANNER_FRAMES frames per
+    kind, 400x32 each."""
     bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
     words = ["MULTIBALL", "FIREBALL", "THRU", "LASER"]
     radius = 64.0                                       # glow half-width, px
+    span = 400 + 2 * radius
     frames = []
     for word in words:
         text = Image.new("RGBA", (400, 32), CLEAR)
         x0 = (400 - word_width(word, 3)) // 2
-        x1 = x0 + word_width(word, 3)
         draw_word(text, word, x0, 4, 3, glyphs)
         for k in range(BANNER_FRAMES):
             # The glow enters at the left screen edge and leaves at the right.
-            c = -radius + (400 + 2 * radius) * k / (BANNER_FRAMES - 1)
+            c = -radius + span * k / (BANNER_SWEEP - 1)
             f = Image.new("RGBA", (400, 32), CLEAR)
             for y in range(32):
                 for x in range(400):
+                    threshold = (bayer[y % 4][x % 4] + 0.5) / 16.0
+                    is_text = text.getpixel((x, y))[3] > 0
                     light = 1.0 - abs(x - c) / radius
-                    if light <= (bayer[y % 4][x % 4] + 0.5) / 16.0:
-                        continue
-                    lit_text = text.getpixel((x, y))[3] > 0
-                    f.putpixel((x, y), BLACK if lit_text else WHITE)
+                    if light > threshold:
+                        f.putpixel((x, y), BLACK if is_text else WHITE)
+                    elif is_text and x < c:
+                        # Afterglow: frames since the glow's centre passed x.
+                        passed = k - (x + radius) * (BANNER_SWEEP - 1) / span
+                        if 1.0 - passed / BANNER_AFTERGLOW > threshold:
+                            f.putpixel((x, y), WHITE)
             frames.append(f)
     save(table(frames), "banner-table-400-32.png")
 
