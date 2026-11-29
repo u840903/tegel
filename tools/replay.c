@@ -40,6 +40,21 @@ static const char* event_name(EventType t)
 	return "?";
 }
 
+// Level symbols per PowerKind, as in the level files.
+static const char POWER_SYMBOLS[POWER_KIND_COUNT] = { '#', '*', 'F', 'T', 'L' };
+
+static const char* power_name(uint8_t power)
+{
+	switch (power) {
+	case POWER_NONE: return "none";
+	case POWER_MULTIBALL: return "multiball";
+	case POWER_FIRE: return "fire";
+	case POWER_THRU: return "thru";
+	case POWER_LASER: return "laser";
+	}
+	return "?";
+}
+
 static void print_settings(const Settings* s)
 {
 	printf("sensitivity %d, fast start %s, stress %s", s->sensitivity,
@@ -62,12 +77,13 @@ static void print_state(const Game* g, uint32_t frame)
 		       (double)g->balls[i].y, (double)g->balls[i].vx, (double)g->balls[i].vy);
 	for (int i = 0; i < MAX_CAPSULES; i++)
 		if (g->capsules[i].active)
-			printf("capsule at x %.1f y %.1f\n", (double)g->capsules[i].x, (double)g->capsules[i].y);
+			printf("capsule %d: %s at x %.1f y %.1f\n", i, power_name(g->capsules[i].power),
+			       (double)g->capsules[i].x, (double)g->capsules[i].y);
 	printf("bricks left %d, broken %d\n", g->bricks_left, g->bricks_broken);
 	for (int r = 0; r < BRICK_ROWS; r++) {
 		printf("  ");
 		for (int c = 0; c < BRICK_COLS; c++)
-			putchar(!g->bricks[r][c].alive ? '.' : (g->bricks[r][c].drops_capsule ? '*' : '#'));
+			putchar(g->bricks[r][c].alive ? POWER_SYMBOLS[g->bricks[r][c].power % POWER_KIND_COUNT] : '.');
 		putchar('\n');
 	}
 	printf("checksum %08x\n", game_checksum(g));

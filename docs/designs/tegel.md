@@ -62,7 +62,7 @@ The mechanics are well known, so building the rules is not the hard part. Three 
 *   **Absolute crank control,** where crank angle equals paddle position.
 *   **Release** on Catalog or itch.io, or tuning for players other than the author.
 *   **More than one level or more than one power-up** in version 1.
-*   **A general power-up system.** It waits until a second power-up exists and shows what it needs.
+*   **A general power-up system.** It waits until a second power-up exists and shows what it needs. (Replaced by [powerups.md](powerups.md).)
 *   **Lua code.** The game is C only. No mixed Lua/C setup.
 *   **A level editor,** online scores, or a top-10 score list.
 *   **Atari Breakout's name, art or level layouts.**
@@ -277,17 +277,15 @@ Serve or Play ─crank docked─► Paused ─crank undocked─► back to the s
 
 ### 8. Multiball
 
-*   Bricks marked `*` drop a capsule. Only one capsule falls at a time. A `*` brick broken while a capsule is falling gives points only.
-*   **Catching the capsule** splits the highest ball on screen (smallest y; on a tie, the lowest index) into three: the original, plus copies rotated −20° and +20° from its direction. The rotation uses constant cos/sin values. Then the vertical minimum applies.
-*   **Catching at 3 balls** (`MAX_BALLS`) gives 100 points instead.
+Power-ups beyond multiball (Fireball, Thru, Laser) are designed in [powerups.md](powerups.md).
+
+*   Capsule bricks drop a capsule when broken. A multiball capsule brick is `*` in the level file.
+*   **Any number of capsules can fall at once.** There are `MAX_CAPSULES` (16) slots, and `level_check` rejects a level with more than 16 capsule bricks, so a free slot always exists. Several catches on one frame each count, in slot order.
+*   **Catching a multiball capsule** splits **every** ball into three: the original, plus copies rotated −20° and +20° from its direction. The rotation uses constant cos/sin values. Then the vertical minimum applies. `MAX_BALLS` is 9 (1 → 3 → 9). If the cap cuts a split short, the highest balls split first (smallest y; on a tie, the lowest index).
+*   **Catching at 9 balls** gives 100 points instead.
 *   Balls don't collide with each other. A life is lost only when the last ball is gone (decision D8 in concepts_brief.md).
-*   The capsule is removed on life lost and on level clear.
-
-**As built (after M5, 2026-11-28, the author's request):**
-
-*   Catching a capsule splits **every** ball into three. `MAX_BALLS` is 9 (1 → 3 → 9). If the cap cuts a split short, the highest balls split first. At 9 balls a catch gives 100 points.
-*   **Any number of capsules can fall at once.** Every `*` brick drops its capsule. There are `MAX_CAPSULES` (16) slots, and `level_check` rejects a level with more than 16 `*` bricks, so a free slot always exists. Several catches on one frame each count.
-*   Level 1 was rebuilt to be easier and to get the ball on top early: two open shafts (columns 2 and 13), an empty top row, 4 capsule bricks along the top and 2 in the lowest row. 70 bricks, 6 capsule bricks.
+*   Falling capsules are removed on life lost and on level clear.
+*   These rules are the author's requests after M5 (2026-11-28). The first version split only the highest ball, with 3 balls and one capsule at a time.
 
 ### 9. Levels
 
@@ -371,9 +369,9 @@ These are compiled only in debug builds (`make DEBUG=1`). The Playdate allows **
     *   All builds use `-ffp-contract=off`, and the core uses no trig, so results are *expected* to be identical. Checksums detect any drift.
     *   If a device recording doesn't match on the Mac, the claim is limited to "exact on the same platform", and Simulator recordings are used for replay.
 *   **Stress (`Settings.stress`, applied by the core):**
-    *   Full grid. Bricks reappear right after breaking but still emit `BrickBroken`.
-    *   The bottom reflects.
-    *   3 balls at top speed.
+    *   Stress runs the normal Play step, then refills: bricks reappear right after breaking, and every capsule slot keeps falling, cycling through the power-up kinds. It skips the lost-life and level-clear checks. See [powerups.md](powerups.md) §10.
+    *   Full grid. The bottom reflects.
+    *   9 balls at top speed.
     *   The game never changes state, until Normal is chosen in the menu, which returns to the title screen.
     *   It starts on launch from Serve while Stress is chosen.
     *   `fx.c` keeps all 64 particles active and shakes on every brick break.
@@ -533,7 +531,7 @@ Each alternative below was raised during the brainstorm or drafting and turned d
 
 *   **Pros**: ready for more power-ups.
 *   **Cons**: multiball has no timer and doesn't use the "on expire" hook. One example can't show what a general interface needs.
-*   **Reason for rejection**: deferred until a second power-up exists (decision D4 in concepts_brief.md).
+*   **Reason for rejection**: deferred until a second power-up exists (decision D4 in concepts_brief.md). **Replaced** by [powerups.md](powerups.md), which adds Fireball, Thru and Laser.
 
 ### Music that follows the pace
 

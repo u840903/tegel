@@ -234,12 +234,6 @@ LCDRect fx_draw_trail(int ball, LCDRect area)
 
 // ---- frame ------------------------------------------------------------------
 
-static void brick_cell(float x, float y, int* row, int* col)
-{
-	*col = (int)((x - BRICK_SIDE) / BRICK_W);
-	*row = (int)((y - BRICK_TOP) / BRICK_H);
-}
-
 static const int SHAKE_DX[FX_SHAKE_FRAMES] = { FX_SHAKE_PX, -FX_SHAKE_PX, FX_SHAKE_PX / 2, -FX_SHAKE_PX / 2 };
 static const int SHAKE_DY[FX_SHAKE_FRAMES] = { -FX_SHAKE_PX / 2, FX_SHAKE_PX, -FX_SHAKE_PX, FX_SHAKE_PX / 2 };
 
@@ -265,8 +259,7 @@ void fx_frame(const Game* game, const EventList* events)
 		switch (e->type) {
 		case EVENT_BRICK_BROKEN: {
 			int row, col;
-			brick_cell(e->x, e->y, &row, &col);
-			if (row >= 0 && row < BRICK_ROWS && col >= 0 && col < BRICK_COLS)
+			if (brick_at(e->x, e->y, &row, &col))
 				brick_flash[row][col] = FX_FLASH_FRAMES;
 			burst(e->x, e->y);
 			if (!reduce_flashing)

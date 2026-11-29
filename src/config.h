@@ -51,8 +51,8 @@
 #define CAPSULE_CAP_POINTS  100
 
 // Capsule (px, px/frame). Used from M5.
-#define CAPSULE_W           12.0f
-#define CAPSULE_H           6.0f
+#define CAPSULE_W           16.0f
+#define CAPSULE_H           8.0f
 #define CAPSULE_SPEED       1.2f
 
 // State durations (frames)
@@ -75,7 +75,7 @@
 
 // Pool sizes
 #define MAX_BALLS           9     // every ball splits in 3: 1 -> 3 -> 9
-#define MAX_CAPSULES        16    // falling at once; a level may hold at most this many '*' bricks
+#define MAX_CAPSULES        16    // falling at once; a level may hold at most this many capsule bricks (any kind)
 #define MAX_PARTICLES       64
 #define MAX_EVENTS          96    // 9 balls can break dozens of bricks in one frame
 

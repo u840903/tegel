@@ -1,5 +1,18 @@
 #include "core/level.h"
 
+// The power-up a level symbol holds, or -1 for a symbol that is not a brick.
+static int symbol_power(char c)
+{
+	switch (c) {
+	case '#': return POWER_NONE;
+	case '*': return POWER_MULTIBALL;
+	case 'F': return POWER_FIRE;
+	case 'T': return POWER_THRU;
+	case 'L': return POWER_LASER;
+	default: return -1;
+	}
+}
+
 static bool set_error(LevelError* error, int row, int col, const char* reason)
 {
 	if (error) {
@@ -26,10 +39,11 @@ bool level_check(const Level* level, LevelError* error)
 			if (col >= BRICK_COLS)
 				return set_error(error, row, col, "row too long");
 			char c = text[col];
-			if (c != '.' && c != '#' && c != '*')
+			int power = symbol_power(c);
+			if (c != '.' && power < 0)
 				return set_error(error, row, col, "unknown symbol");
 			// Every capsule brick must be able to drop its capsule at the same time.
-			if (c == '*' && ++capsules > MAX_CAPSULES)
+			if (power > POWER_NONE && ++capsules > MAX_CAPSULES)
 				return set_error(error, row, col, "too many capsule bricks");
 		}
 		if (col < BRICK_COLS)
@@ -46,8 +60,9 @@ void level_load(const Level* level, Game* game)
 		for (int col = 0; col < BRICK_COLS; col++) {
 			char c = level->rows[row][col];
 			Brick* brick = &game->bricks[row][col];
-			brick->alive = (c == '#' || c == '*');
-			brick->drops_capsule = (c == '*');
+			int power = symbol_power(c);
+			brick->alive = power >= 0;
+			brick->power = (uint8_t)(power > 0 ? power : POWER_NONE);
 			if (brick->alive)
 				game->bricks_left++;
 		}

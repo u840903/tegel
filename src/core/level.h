@@ -4,7 +4,8 @@
 
 #include "core/types.h"
 
-// Symbols: '.' empty, '#' brick, '*' brick that drops the capsule.
+// Symbols: '.' empty, '#' plain brick, and capsule bricks: '*' multiball,
+// 'F' Fireball, 'T' Thru, 'L' Laser. Every symbol except '.' is a brick.
 typedef struct {
 	const char* name;
 	const char* rows[BRICK_ROWS];

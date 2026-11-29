@@ -119,7 +119,7 @@ static void start_stress(Game* game)
 	for (int r = 0; r < BRICK_ROWS; r++)
 		for (int c = 0; c < BRICK_COLS; c++) {
 			game->bricks[r][c].alive = true;
-			game->bricks[r][c].drops_capsule = false;
+			game->bricks[r][c].power = POWER_NONE;
 		}
 	game->bricks_left = BRICK_ROWS * BRICK_COLS;
 	game->speed = BALL_SPEED_MAX;
@@ -133,28 +133,30 @@ static void start_stress(Game* game)
 	}
 }
 
-// Every capsule caught this frame splits every ball, or gives points at the cap.
+// Apply each capsule caught this frame, in slot order. Multiball splits every
+// ball, or gives points at the ball cap. Fireball, Thru and Laser only send
+// the catch event until their own milestones (docs/designs/powerups.md).
 static void catch_capsules(Game* game, EventList* events)
 {
-	for (int caught = capsule_step(game); caught > 0; caught--) {
+	uint8_t caught[MAX_CAPSULES];
+	int count = capsule_step(game, caught);
+	for (int i = 0; i < count; i++) {
 		events_push(events, EVENT_CAPSULE_CAUGHT, game->paddle.x, PADDLE_Y);
-		if (!game_spawn_multiball(game) && game->ball_count >= MAX_BALLS)
-			game->score += CAPSULE_CAP_POINTS;   // already at the ball cap
+		switch (caught[i]) {
+		case POWER_MULTIBALL:
+			if (!game_spawn_multiball(game) && game->ball_count >= MAX_BALLS)
+				game->score += CAPSULE_CAP_POINTS;   // already at the ball cap
+			break;
+		default:
+			break;
+		}
 	}
 }
 
-static void step_stress(Game* game, const GameInput* input, EventList* events)
+// After the normal Play step, Stress puts every brick back and keeps every
+// capsule slot falling, cycling through the kinds by slot.
+static void stress_refill(Game* game)
 {
-	// Leaving Stress in the menu ends the scene.
-	if (!game->menu_settings.stress) {
-		game->ball_count = 0;
-		capsules_clear(game);
-		enter_state(game, STATE_TITLE);
-		return;
-	}
-	paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
-	step_balls(game, events);
-	catch_capsules(game, events);
 	for (int r = 0; r < BRICK_ROWS; r++)
 		for (int c = 0; c < BRICK_COLS; c++)
 			if (!game->bricks[r][c].alive) {
@@ -164,13 +166,20 @@ static void step_stress(Game* game, const GameInput* input, EventList* events)
 	// Keep every capsule slot falling, spread over the columns and heights.
 	for (int i = 0; i < MAX_CAPSULES; i++)
 		if (!game->capsules[i].active)
-			capsule_spawn(game, brick_center_x(i % BRICK_COLS), BRICK_TOP + (float)((i * 37) % 120));
+			capsule_spawn(game, brick_center_x(i % BRICK_COLS), BRICK_TOP + (float)((i * 37) % 120),
+			              (PowerKind)(POWER_MULTIBALL + i % (POWER_KIND_COUNT - POWER_MULTIBALL)));
 }
 
+// Stress runs this same step, then refills, and never loses a life or clears
+// the level (the bottom reflects its balls, see ball_step).
 static void step_play(Game* game, const GameInput* input, EventList* events)
 {
-	if (game->settings.stress) {
-		step_stress(game, input, events);
+	bool stress = game->settings.stress;
+	if (stress && !game->menu_settings.stress) {
+		// Leaving Stress in the menu ends the scene.
+		game->ball_count = 0;
+		capsules_clear(game);
+		enter_state(game, STATE_TITLE);
 		return;
 	}
 
@@ -179,8 +188,14 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 
 	catch_capsules(game, events);
 
-	if (!game->settings.fast_start)
+	// Fast start and Stress stay at top speed.
+	if (!game->settings.fast_start && !stress)
 		set_speed(game, speed_for_bricks(game->bricks_broken));
+
+	if (stress) {
+		stress_refill(game);
+		return;
+	}
 
 	if (game->bricks_left == 0) {
 		game->ball_count = 0;

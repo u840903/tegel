@@ -6,7 +6,7 @@ A crank-controlled brick-breaker for Playdate, written in C. The author plays bu
 
 ## Key documents
 
-- **Design (source of truth):** [docs/designs/tegel.md](docs/designs/tegel.md)
+- **Design (source of truth):** [docs/designs/tegel.md](docs/designs/tegel.md), and for power-ups [docs/designs/powerups.md](docs/designs/powerups.md)
 - **Decisions and background:** [docs/planning/concepts_brief.md](docs/planning/concepts_brief.md)
 - **Review reports:** the `*_report.md` files in `docs/planning/`.
 - `docs/planning/design_draft.md` is an old working copy. Don't use it.
@@ -14,6 +14,8 @@ A crank-controlled brick-breaker for Playdate, written in C. The author plays bu
 ## Current milestone
 
 M0–M5 are done (2026-11-28). M1 result: the crank is fun, so it stays the control. High sensitivity is the default, and boost is always on. M2 result: the author played to game over and to a win on the device, and ran the Fast start top-speed test with no pass-through. M2.5 result: Stress ran 120 s on the device with 0 dropped frames, longest frame 20 ms (placeholder art). M3 result: the high score survives a restart on the device, a second save replaces the first, and a save with one changed digit gives 0 without a crash. M4 result: every effect visible, Reduce Flashing works, feel approved as is. Stress with all effects: 0 dropped, max 20.8 ms. Rendering as built: bricks are one cached screen-sized bitmap on one opaque sprite (cells redrawn only on change); particles are drawn directly after the sprites with `addDirtyRect`. 128 brick sprites plus 64 particle sprites dropped every frame on the device. M5 result: the author reported the capsule split, losing 2 of 3 balls costing no life, and the stress run all good. After M5 (author's requests): every ball splits in 3 on a catch (`MAX_BALLS` 9), any number of capsules can fall (`MAX_CAPSULES` 16, a level may have at most 16 `*` bricks), and Level 1 is easier with open shafts to get on top. Balls, trail dots and capsules are drawn directly, not as sprites: 9-ball Stress went from 350 dropped to 0 dropped, max 21 ms. With 9 balls plus all 16 capsules falling (current Stress): 0 dropped, max 21.7 ms; after merging particle dirty rects per burst, max 20.8 ms (2026-11-28). Headroom is thin: the budget is 20 ms, and a frame only counts as dropped above 25 ms. **Performance is the top priority and the game will get more intense: new moving objects are drawn directly, never as sprites.** M6 (art) is in progress: minimal flat style on a black playfield, the author's title picture, generated art from `tools/make_art.py`, X-Men font. See the "As built" notes in the design. See "Detailed Implementation Plan" in the design.
+
+**Power-ups** ([docs/designs/powerups.md](docs/designs/powerups.md)): M7 (groundwork) is built and waits for the author's device exam (2026-11-29): four capsule kinds (`*` multiball, `F` Fireball, `T` Thru, `L` Laser) you can tell apart, 16×8 capsules, Level 1 with 2 of each, Stress running the normal Play step. `F`, `T` and `L` catches do nothing yet. Next: M8 Fireball.
 
 ## SDK
 

@@ -197,16 +197,13 @@ static void test_stress_scene(void)
 	CHECK(g.ball_count == MAX_BALLS);
 	CHECK(g.speed == BALL_SPEED_MAX);
 
-	int broken = 0;
+	int broken_before = g.bricks_broken;
 	bool always_full = true, always_three = true;
 	for (int f = 0; f < 6000; f++) {
 		GameInput in = { 0 };
 		in.crank_hundredths = (int16_t)((f % 200) < 100 ? 300 : -300);
 		game_set_menu_settings(&g, &s);
 		game_step(&g, &in, &ev);
-		for (int i = 0; i < ev.count; i++)
-			if (ev.items[i].type == EVENT_BRICK_BROKEN)
-				broken++;
 		if (g.bricks_left != BRICK_ROWS * BRICK_COLS) always_full = false;
 		if (g.ball_count != MAX_BALLS) always_three = false;
 		if (g.state != STATE_PLAY) break;
@@ -220,7 +217,16 @@ static void test_stress_scene(void)
 			falling++;
 	CHECK(falling == MAX_CAPSULES);
 	CHECK(always_three);
-	CHECK(broken > 100);
+	// Counted from the game, not from events: an explosion (M8) sends one event
+	// for up to 9 bricks.
+	CHECK(g.bricks_broken - broken_before > 100);
+	// Every kind is falling.
+	int kinds[POWER_KIND_COUNT] = { 0 };
+	for (int i = 0; i < MAX_CAPSULES; i++)
+		kinds[g.capsules[i].power]++;
+	CHECK(kinds[POWER_NONE] == 0);
+	for (int k = POWER_MULTIBALL; k < POWER_KIND_COUNT; k++)
+		CHECK(kinds[k] > 0);
 	for (int i = 0; i < g.ball_count; i++) {
 		CHECK(g.balls[i].y <= SCREEN_H);
 		CHECK(g.balls[i].vx * g.balls[i].vx + g.balls[i].vy * g.balls[i].vy > 24.0f);
@@ -234,6 +240,25 @@ static void test_stress_scene(void)
 	CHECK(g.state == STATE_TITLE);
 }
 
+// Every power-up field is in the checksum. Update this list together with the
+// fields in core/types.h (Brick, Capsule, and the power-up state from M8).
+static void test_checksum_covers_powers(void)
+{
+	Settings s = default_settings();
+	Game g;
+	game_init(&g, 0, &s, 0);
+	g.capsules[0] = (Capsule){ true, 100.0f, 100.0f, POWER_MULTIBALL };
+	uint32_t base = game_checksum(&g);
+
+	Game t = g;
+	t.bricks[1][3].power = POWER_FIRE;
+	CHECK(game_checksum(&t) != base);
+
+	t = g;
+	t.capsules[0].power = POWER_LASER;
+	CHECK(game_checksum(&t) != base);
+}
+
 void test_replay(void)
 {
 	test_crank_conversion();
@@ -241,4 +266,5 @@ void test_replay(void)
 	test_same_input_same_checksums();
 	test_replay_after_earlier_game();
 	test_stress_scene();
+	test_checksum_covers_powers();
 }

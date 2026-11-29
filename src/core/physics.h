@@ -20,6 +20,31 @@ static inline float brick_center_y(int row)
 	return BRICK_TOP + (float)row * BRICK_H + BRICK_H / 2.0f;
 }
 
+static inline int floor_to_int(float v)
+{
+	int i = (int)v;
+	return v < (float)i ? i - 1 : i;
+}
+
+// The grid column and row under a point, rounded down. They may be outside the grid.
+static inline int brick_col_at(float x)
+{
+	return floor_to_int((x - BRICK_SIDE) / BRICK_W);
+}
+
+static inline int brick_row_at(float y)
+{
+	return floor_to_int((y - BRICK_TOP) / BRICK_H);
+}
+
+// The grid cell under a point. False if the point is outside the grid.
+static inline bool brick_at(float x, float y, int* row, int* col)
+{
+	*row = brick_row_at(y);
+	*col = brick_col_at(x);
+	return *row >= 0 && *row < BRICK_ROWS && *col >= 0 && *col < BRICK_COLS;
+}
+
 // Sensitivity in px per degree for a Settings.sensitivity index.
 float physics_sensitivity(uint8_t index);
 
@@ -44,12 +69,14 @@ void physics_enforce_min_vy(Ball* ball, float speed);
 // MAX_BALLS).
 bool game_spawn_multiball(Game* game);
 
-// Move the falling capsules. Returns how many the paddle caught this frame.
-int capsule_step(Game* game);
+// Move the falling capsules. Writes the kind of each capsule the paddle caught
+// this frame to caught[], in slot order, and returns how many. A capsule with
+// POWER_NONE is removed when it touches the paddle but not reported.
+int capsule_step(Game* game, uint8_t caught[MAX_CAPSULES]);
 
-// Start a capsule falling from (x, y) in the first free slot. False if every
-// slot is in use.
-bool capsule_spawn(Game* game, float x, float y);
+// Start a capsule of the given kind falling from (x, y) in the first free
+// slot. False if every slot is in use.
+bool capsule_spawn(Game* game, float x, float y, PowerKind power);
 
 // Remove every falling capsule.
 void capsules_clear(Game* game);

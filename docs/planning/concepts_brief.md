@@ -224,7 +224,7 @@ Use `playdate.datastore` to store `{ version = 1, highScore = n }`. If the save 
 | D1 | C, not Lua (changed during /egm-draft, 2026-11-28) | Author's choice: full control of memory and timing, no garbage collector, step-through debugging in the Simulator. Accepted costs: cross-compiler toolchain, no CoreLibs, more code, memory bugs can freeze the device. Lua-specific advice in sections 2 and 9 is replaced by: fixed-size arrays, no allocation during gameplay, warnings as errors, debug builds with address checking. |
 | D2 | Crank is the primary control, with relative mapping (`getCrankChange()` × sensitivity) | No 360°→0° jump. Gives up angle equals position. D-pad is the fallback. |
 | D3 | Balls are a list from the first prototype | Multiball needs it, and it is the costliest choice to change later. |
-| D4 | Multiball built directly, no hook system yet | One power-up cannot show what a general interface needs. |
+| D4 | Multiball built directly, no hook system yet | One power-up cannot show what a general interface needs. **Replaced** by [docs/designs/powerups.md](../designs/powerups.md). |
 | D5 | (replaced by D7) | |
 | D6 | The author draws the art | The AI cannot produce good pixel art. |
 | D7 | No audio in version 1; game events still reported through one function | Cuts the riskiest, least defined goal. Sound can be added later without changing the physics code. |

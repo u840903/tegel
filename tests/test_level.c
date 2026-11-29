@@ -71,15 +71,51 @@ static void test_level_load_counts_bricks(void)
 	memset(&g, 0, sizeof(g));
 	level_load(&LEVEL_01, &g);
 
-	int alive = 0, capsule = 0;
+	int alive = 0;
+	int kinds[POWER_KIND_COUNT] = { 0 };
 	for (int r = 0; r < BRICK_ROWS; r++)
-		for (int c = 0; c < BRICK_COLS; c++) {
-			if (g.bricks[r][c].alive) alive++;
-			if (g.bricks[r][c].drops_capsule) capsule++;
-		}
+		for (int c = 0; c < BRICK_COLS; c++)
+			if (g.bricks[r][c].alive) {
+				alive++;
+				kinds[g.bricks[r][c].power]++;
+			}
 	CHECK(alive == g.bricks_left);
 	CHECK(alive == 70);
-	CHECK(capsule == 6);
+	// 2 capsule bricks of each kind.
+	for (int k = POWER_MULTIBALL; k < POWER_KIND_COUNT; k++)
+		CHECK(kinds[k] == 2);
+}
+
+static void test_level_letters(void)
+{
+	Level l = good_level();
+	l.rows[0] = "#*FTL.##########";
+	LevelError err;
+	CHECK(level_check(&l, &err));
+
+	Game g;
+	memset(&g, 0, sizeof(g));
+	level_load(&l, &g);
+	static const uint8_t expect[5] = { POWER_NONE, POWER_MULTIBALL, POWER_FIRE, POWER_THRU, POWER_LASER };
+	for (int c = 0; c < 5; c++) {
+		CHECK(g.bricks[0][c].alive);
+		CHECK(g.bricks[0][c].power == expect[c]);
+	}
+	CHECK(!g.bricks[0][5].alive);
+	CHECK(g.bricks_left == BRICK_ROWS * BRICK_COLS - 1);
+
+	// Lower case is not a power-up letter.
+	l.rows[0] = "#f##############";
+	CHECK(!level_check(&l, &err));
+	CHECK(strcmp(err.reason, "unknown symbol") == 0);
+
+	// The capsule-brick limit counts every kind.
+	Level many = good_level();
+	many.rows[0] = "****FFFFTTTTLLLL";
+	CHECK(level_check(&many, &err));
+	many.rows[1] = "L###############";
+	CHECK(!level_check(&many, &err));
+	CHECK(strcmp(err.reason, "too many capsule bricks") == 0);
 }
 
 void test_level(void)
@@ -87,4 +123,5 @@ void test_level(void)
 	test_all_levels_pass_check();
 	test_bad_levels_are_reported();
 	test_level_load_counts_bricks();
+	test_level_letters();
 }

@@ -7,7 +7,7 @@
 
 #include "core/types.h"
 
-#define REPLAY_VERSION          2   // 2: capsule slots, 9 balls, new Level 1
+#define REPLAY_VERSION          3   // 3: power-up kinds on bricks and capsules, new Level 1
 #define REPLAY_MAX_FRAMES       30000   // 10 minutes at 50 fps
 #define REPLAY_CHECKSUM_EVERY   250     // one checksum after every 250th step
 #define REPLAY_MAX_CHECKSUMS    (REPLAY_MAX_FRAMES / REPLAY_CHECKSUM_EVERY)

@@ -32,14 +32,27 @@ typedef struct {
 	float x;       // centre; y is PADDLE_Y
 } Paddle;
 
+// What a capsule brick drops. A plain brick holds POWER_NONE. A capsule is
+// never created with POWER_NONE; one that exists anyway is ignored.
+// See docs/designs/powerups.md.
+typedef enum {
+	POWER_NONE,
+	POWER_MULTIBALL,
+	POWER_FIRE,
+	POWER_THRU,
+	POWER_LASER,
+	POWER_KIND_COUNT,
+} PowerKind;
+
 typedef struct {
 	bool alive;
-	bool drops_capsule;
+	uint8_t power;   // PowerKind
 } Brick;
 
 typedef struct {
 	bool active;
 	float x, y;
+	uint8_t power;   // PowerKind of the brick it fell from
 } Capsule;
 
 typedef enum {

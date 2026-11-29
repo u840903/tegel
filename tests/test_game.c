@@ -392,6 +392,7 @@ static void drop_capsule_on_paddle(Game* g)
 	g->capsules[0].active = true;
 	g->capsules[0].x = g->paddle.x;
 	g->capsules[0].y = PADDLE_Y - PADDLE_H / 2.0f - CAPSULE_H / 2.0f;
+	g->capsules[0].power = POWER_MULTIBALL;
 }
 
 static void test_capsule_catch(void)
@@ -431,7 +432,7 @@ static void test_capsule_drops_from_star_brick(void)
 	EventList ev = { 0 };
 	start_and_launch(&g, &ev);
 	// Level 1 row 1, col 3 is a '*' brick. Aim straight up at it from below.
-	CHECK(g.bricks[1][3].drops_capsule);
+	CHECK(g.bricks[1][3].power == POWER_MULTIBALL);
 	for (int r = 2; r < BRICK_ROWS; r++) g.bricks[r][3].alive = false;
 	g.balls[0].x = brick_center_x(3);
 	g.balls[0].y = brick_center_y(4);
@@ -462,7 +463,7 @@ static void test_capsules_fall_together(void)
 	g.balls[0].x = 200.0f; g.balls[0].y = 150.0f; g.balls[0].vx = 0.0f; g.balls[0].vy = -1.0f;
 
 	// A capsule brick drops its capsule even while another one is falling.
-	g.capsules[0] = (Capsule){ true, 30.0f, 100.0f };
+	g.capsules[0] = (Capsule){ true, 30.0f, 100.0f, POWER_MULTIBALL };
 	for (int r = 2; r < BRICK_ROWS; r++) g.bricks[r][3].alive = false;
 	g.balls[0].x = brick_center_x(3);
 	g.balls[0].y = brick_center_y(4);
@@ -473,17 +474,62 @@ static void test_capsules_fall_together(void)
 	CHECK(g.capsules[0].active);
 	CHECK(g.capsules[1].active);
 	CHECK(g.capsules[1].x == brick_center_x(3));
+	CHECK(g.capsules[1].power == POWER_MULTIBALL);
 
 	// Two capsules caught on the same frame: both count, every ball splits twice.
 	capsules_clear(&g);
 	g.ball_count = 1;
 	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed };
 	for (int i = 0; i < 2; i++)
-		g.capsules[i] = (Capsule){ true, g.paddle.x, PADDLE_Y - PADDLE_H / 2.0f - CAPSULE_H / 2.0f };
+		g.capsules[i] = (Capsule){ true, g.paddle.x, PADDLE_Y - PADDLE_H / 2.0f - CAPSULE_H / 2.0f, POWER_MULTIBALL };
 	step(&g, no_input(), &ev);
 	CHECK(count_events(&ev, EVENT_CAPSULE_CAUGHT) == 2);
 	CHECK(g.ball_count == 9);
 	CHECK(!g.capsules[0].active && !g.capsules[1].active);
+}
+
+// A capsule of the given kind in slot `slot`, caught on the next frame.
+static void put_capsule_on_paddle(Game* g, int slot, PowerKind power)
+{
+	g->capsules[slot] = (Capsule){ true, g->paddle.x, PADDLE_Y - PADDLE_H / 2.0f - CAPSULE_H / 2.0f, (uint8_t)power };
+}
+
+// Until their own milestones, Fireball, Thru and Laser catches only send the
+// catch event. A capsule with POWER_NONE is ignored.
+static void test_capsule_kinds(void)
+{
+	static const PowerKind KINDS[3] = { POWER_FIRE, POWER_THRU, POWER_LASER };
+	for (int k = 0; k < 3; k++) {
+		Game g;
+		EventList ev = { 0 };
+		start_and_launch(&g, &ev);
+		g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed };
+		put_capsule_on_paddle(&g, 0, KINDS[k]);
+		int score = g.score;
+		step(&g, no_input(), &ev);
+		CHECK(!g.capsules[0].active);
+		CHECK(count_events(&ev, EVENT_CAPSULE_CAUGHT) == 1);
+		CHECK(g.ball_count == 1);
+		CHECK(g.score == score);
+	}
+
+	// Ignored: no event, no split.
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed };
+	put_capsule_on_paddle(&g, 0, POWER_NONE);
+	step(&g, no_input(), &ev);
+	CHECK(!g.capsules[0].active);
+	CHECK(count_events(&ev, EVENT_CAPSULE_CAUGHT) == 0);
+	CHECK(g.ball_count == 1);
+
+	// Two kinds on the same frame: each is applied, in slot order.
+	put_capsule_on_paddle(&g, 0, POWER_LASER);
+	put_capsule_on_paddle(&g, 1, POWER_MULTIBALL);
+	step(&g, no_input(), &ev);
+	CHECK(count_events(&ev, EVENT_CAPSULE_CAUGHT) == 2);
+	CHECK(g.ball_count == 3);
 }
 
 static void test_lives_with_multiball(void)
@@ -533,5 +579,6 @@ void test_game(void)
 	test_capsule_catch();
 	test_capsule_drops_from_star_brick();
 	test_capsules_fall_together();
+	test_capsule_kinds();
 	test_lives_with_multiball();
 }

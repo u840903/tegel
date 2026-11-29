@@ -113,9 +113,9 @@ bool game_spawn_multiball(Game* game)
 	return true;
 }
 
-int capsule_step(Game* game)
+int capsule_step(Game* game, uint8_t caught[MAX_CAPSULES])
 {
-	int caught = 0;
+	int count = 0;
 	for (int i = 0; i < MAX_CAPSULES; i++) {
 		Capsule* c = &game->capsules[i];
 		if (!c->active)
@@ -123,20 +123,21 @@ int capsule_step(Game* game)
 		c->y += CAPSULE_SPEED;
 		if (rects_overlap(c->x, c->y, CAPSULE_W, CAPSULE_H, game->paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H)) {
 			c->active = false;
-			caught++;
+			if (c->power != POWER_NONE)
+				caught[count++] = c->power;
 		} else if (c->y - CAPSULE_H / 2.0f > SCREEN_H) {
 			c->active = false;
 		}
 	}
-	return caught;
+	return count;
 }
 
-bool capsule_spawn(Game* game, float x, float y)
+bool capsule_spawn(Game* game, float x, float y, PowerKind power)
 {
 	for (int i = 0; i < MAX_CAPSULES; i++) {
 		Capsule* c = &game->capsules[i];
 		if (!c->active) {
-			*c = (Capsule){ true, x, y };
+			*c = (Capsule){ true, x, y, (uint8_t)power };
 			return true;
 		}
 	}
@@ -163,29 +164,31 @@ bool circle_overlaps_rect(float cx, float cy, float r, float rx, float ry, float
 	return dx * dx + dy * dy < r * r;
 }
 
-static int floor_to_int(float v)
-{
-	int i = (int)v;
-	return v < (float)i ? i - 1 : i;
-}
-
 static int clampi(int v, int lo, int hi)
 {
 	return v < lo ? lo : (v > hi ? hi : v);
 }
 
-static void break_brick(Game* game, int row, int col, EventList* events)
+// Break a brick without an event: score, count, and drop its capsule. Explosions
+// and laser shots send their own events.
+static void break_brick_silent(Game* game, int row, int col)
 {
-	game->bricks[row][col].alive = false;
+	Brick* brick = &game->bricks[row][col];
+	brick->alive = false;
 	game->bricks_left--;
 	game->bricks_broken++;
 	game->score += POINTS_BRICK;
-	events_push(events, EVENT_BRICK_BROKEN, brick_center_x(col), brick_center_y(row));
 
 	// A capsule brick always drops a capsule. level_check keeps the number of
 	// capsule bricks within MAX_CAPSULES, so a free slot always exists.
-	if (game->bricks[row][col].drops_capsule)
-		capsule_spawn(game, brick_center_x(col), brick_center_y(row));
+	if (brick->power != POWER_NONE)
+		capsule_spawn(game, brick_center_x(col), brick_center_y(row), (PowerKind)brick->power);
+}
+
+static void break_brick(Game* game, int row, int col, EventList* events)
+{
+	break_brick_silent(game, row, col);
+	events_push(events, EVENT_BRICK_BROKEN, brick_center_x(col), brick_center_y(row));
 }
 
 // Check the grid cells the ball overlaps, in row-major order. Every overlapped
@@ -200,10 +203,10 @@ static void collide_bricks(Game* game, Ball* ball, bool* flipped_x, bool* flippe
 	if (bottom < BRICK_TOP || top > grid_bottom)
 		return;
 
-	int row_min = clampi(floor_to_int((top - BRICK_TOP) / BRICK_H), 0, BRICK_ROWS - 1);
-	int row_max = clampi(floor_to_int((bottom - BRICK_TOP) / BRICK_H), 0, BRICK_ROWS - 1);
-	int col_min = clampi(floor_to_int((ball->x - BALL_R - BRICK_SIDE) / BRICK_W), 0, BRICK_COLS - 1);
-	int col_max = clampi(floor_to_int((ball->x + BALL_R - BRICK_SIDE) / BRICK_W), 0, BRICK_COLS - 1);
+	int row_min = clampi(brick_row_at(top), 0, BRICK_ROWS - 1);
+	int row_max = clampi(brick_row_at(bottom), 0, BRICK_ROWS - 1);
+	int col_min = clampi(brick_col_at(ball->x - BALL_R), 0, BRICK_COLS - 1);
+	int col_max = clampi(brick_col_at(ball->x + BALL_R), 0, BRICK_COLS - 1);
 
 	for (int row = row_min; row <= row_max; row++) {
 		for (int col = col_min; col <= col_max; col++) {

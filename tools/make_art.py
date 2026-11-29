@@ -155,14 +155,40 @@ def make_paddle():
 
 
 def make_capsule():
-    """A thin outlined box with a small solid core."""
-    cap = img_from(["############",
-                    "#..........#",
-                    "#...####...#",
-                    "#...####...#",
-                    "#..........#",
-                    "############"], 12, 6)
-    save(cap, "capsule.png")
+    """Thin outlined 16x8 boxes, one symbol per power-up kind. Frame order
+    matches PowerKind: multiball (three dots), Fireball (a filled flame with a
+    ragged top), Thru (a hollow chevron on a thin shaft), Laser (two bars)."""
+    symbols = [
+        ["..............",
+         "..............",
+         "..##..##..##..",
+         "..##..##..##..",
+         "..............",
+         ".............."],
+        [".......#......",
+         ".....#.##.....",
+         ".....#####....",
+         ".....#####....",
+         "......###.....",
+         ".............."],
+        [".......#......",
+         "......#.#.....",
+         ".....#...#....",
+         ".......#......",
+         ".......#......",
+         ".......#......"],
+        ["..............",
+         "....##..##....",
+         "....##..##....",
+         "....##..##....",
+         "....##..##....",
+         ".............."],
+    ]
+    frames = []
+    for s in symbols:
+        rows = ["#" * 16] + ["#" + r + "#" for r in s] + ["#" * 16]
+        frames.append(img_from(rows, 16, 8))
+    save(table(frames), "capsule-table-16-8.png")
 
 
 def make_particles():

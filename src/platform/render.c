@@ -25,7 +25,9 @@ static LCDBitmap* ball_bitmap;
 // sprites made every moving sprite's dirty area check all of them.)
 static LCDSprite* brick_layer_sprite;
 static LCDBitmap* brick_layer;
-static LCDBitmap* capsule_bitmap;   // capsules are drawn like the balls
+// Falling capsules are drawn like the balls, one image per kind, indexed by
+// PowerKind (POWER_NONE is never drawn).
+static LCDBitmap* capsule_bitmaps[POWER_KIND_COUNT];
 static LCDSprite* scorebar_sprite;
 static LCDSprite* screen_sprite;
 
@@ -364,9 +366,12 @@ void render_init(LCDFont* game_font)
 		for (int col = 0; col < BRICK_COLS; col++)
 			last_brick_image[row][col] = NULL;
 
-	capsule_bitmap = art_load("images/capsule");
-	if (capsule_bitmap == NULL)
-		capsule_bitmap = make_capsule_bitmap();
+	// Table frames 0-3 are multiball, Fireball, Thru, Laser.
+	LCDBitmapTable* capsule_table = art_load_table("images/capsule", POWER_KIND_COUNT - 1);
+	LCDBitmap* placeholder = capsule_table == NULL ? make_capsule_bitmap() : NULL;
+	for (int k = POWER_MULTIBALL; k < POWER_KIND_COUNT; k++)
+		capsule_bitmaps[k] = capsule_table != NULL ? pd->graphics->getTableBitmap(capsule_table, k - 1)
+		                                           : placeholder;
 
 	title_bitmap = art_load("images/title");
 	gameover_bitmap = art_load("images/gameover");
@@ -388,7 +393,7 @@ static void sync_bricks(const Game* game)
 			if (fx_brick_flashing(row, col))
 				image = flash_brick_bitmap;
 			else if (brick->alive)
-				image = brick->drops_capsule ? capsule_brick_bitmap : brick_bitmap;
+				image = brick->power != POWER_NONE ? capsule_brick_bitmap : brick_bitmap;
 			if (image == last_brick_image[row][col])
 				continue;
 
@@ -444,11 +449,11 @@ static void render_overlay(const Game* game)
 
 	for (int i = 0; i < MAX_CAPSULES; i++) {
 		const Capsule* c = &game->capsules[i];
-		if (!c->active)
+		if (!c->active || c->power == POWER_NONE || c->power >= POWER_KIND_COUNT)
 			continue;
 		int x = (int)(c->x - CAPSULE_W / 2.0f);
 		int y = (int)(c->y - CAPSULE_H / 2.0f);
-		pd->graphics->drawBitmap(capsule_bitmap, x, y, kBitmapUnflipped);
+		pd->graphics->drawBitmap(capsule_bitmaps[c->power], x, y, kBitmapUnflipped);
 		LCDRect dirty = { x, x + (int)CAPSULE_W, y, y + (int)CAPSULE_H };
 		pd->sprite->addDirtyRect(dirty);
 	}
