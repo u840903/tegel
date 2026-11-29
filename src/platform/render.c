@@ -966,11 +966,13 @@ static void camera_sync(const Game* game)
 		if (!cam_on) {
 			pd->sprite->setVisible(brick_layer_sprite, 0);
 			cam_on = true;
+			bar_dirty = true;   // hiding the layer repaints the whole screen, the score bar's rows too
 		}
 	} else if (cam_on) {
 		pd->sprite->setVisible(brick_layer_sprite, 1);
 		dirty_add((LCDRect){ 0, (int)SCREEN_W, 0, (int)SCREEN_H });
 		cam_on = false;
+		bar_dirty = true;
 	}
 
 	// The paddle is hidden in the zoom, in LEVEL CLEAR, on YOU WIN and GAME OVER (the author's choice).
