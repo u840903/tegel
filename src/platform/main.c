@@ -14,6 +14,9 @@
 #include "platform/sfx.h"
 #include "platform/speech.h"
 #include "platform/voicetest.h"
+#ifdef TEGEL_PROMO
+#include "promo/promo.h"
+#endif
 
 PlaydateAPI* pd = NULL;
 
@@ -62,6 +65,9 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 		voicetest_init(debug_small_font(), font);
 		menu_init(&menu_settings);
 		bench_init(&menu_settings);
+#ifdef TEGEL_PROMO
+		promo_reset(PROMO_TAKE);
+#endif
 		game_init(&game, 0, &menu_settings, save_read());
 
 		pd->system->setUpdateCallback(update, NULL);
@@ -94,6 +100,7 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 	return 0;
 }
 
+#ifndef TEGEL_PROMO
 // Save the high score when a game ends with a new best.
 static void save_on_game_end(const Game* g, const EventList* ev)
 {
@@ -105,6 +112,7 @@ static void save_on_game_end(const Game* g, const EventList* ev)
 		}
 	}
 }
+#endif
 
 static int update(void* userdata)
 {
@@ -125,10 +133,16 @@ static int update(void* userdata)
 	bench_input(&game, &input);
 
 	game_set_menu_settings(&game, &menu_settings);
+#ifdef TEGEL_PROMO
+	// Promo build: the game plays its staged scene by itself; the buttons do
+	// nothing and the high score is never saved.
+	promo_frame(&game, &events);
+#else
 	debug_before_step(&game, &input, &menu_settings);
 	game_step(&game, &input, &events);
 	debug_after_step(&game, &events);
 	save_on_game_end(&game, &events);
+#endif
 
 	bench_mark(BENCH_CORE);
 	fx_frame(&game, &events);

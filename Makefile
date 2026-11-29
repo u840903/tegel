@@ -50,6 +50,12 @@ UDEFS += -DTEGEL_BENCH=1
 override OBJDIR = build-bench
 endif
 
+# Promo build: the game plays a staged scene by itself (src/promo/), for video.
+ifeq ($(PROMO),1)
+UDEFS += -DTEGEL_PROMO=1
+override OBJDIR = build-promo
+endif
+
 # The git commit goes into debug builds (recordings) and replay through a
 # generated header. It is rewritten only when the text changes, so it doesn't
 # force rebuilds. "+" marks uncommitted changes under src/.
@@ -70,6 +76,9 @@ endif
 ifeq ($(BENCH),1)
 CLANGFLAGS += -DTEGEL_BENCH=1
 endif
+ifeq ($(PROMO),1)
+CLANGFLAGS += -DTEGEL_PROMO=1
+endif
 
 # common.mk rebuilds the Simulator library only when a .c file changes.
 # Also rebuild it when a header or this Makefile changes.
@@ -85,7 +94,7 @@ HOST_FLAGS = -std=c11 $(WARN) -fsanitize=address,undefined -g -Isrc
 TEST_SRC  = $(wildcard src/core/*.c src/levels/*.c src/speech/*.c tests/*.c)
 CORE_SRC  = $(wildcard src/core/*.c src/levels/*.c)
 
-.PHONY: bench test replay levelbot install sim fetch-rec speech-wav
+.PHONY: bench test replay levelbot promo-sim install sim fetch-rec speech-wav
 
 test:
 	@if [ -d src/core ] && grep -rnE '\b(malloc|calloc|realloc|free|sinf|cosf|atan2f)[[:space:]]*\(' src/core; then \
@@ -107,6 +116,11 @@ speech-wav:
 	mkdir -p build/speech
 	$(HOST_CC) $(HOST_FLAGS) $(wildcard src/speech/*.c) tools/speech_wav.c -o tools/speech_wav -lm
 	./tools/speech_wav
+
+# Rank promo takes on the Mac (TAKES=n), or print one take's timeline (TAKE=n).
+promo-sim:
+	$(HOST_CC) -std=c11 $(WARN) -O2 -Isrc $(CORE_SRC) src/promo/promo.c tools/promo_sim.c -o tools/promo_sim
+	@if [ -n "$(TAKE)" ]; then ./tools/promo_sim -1 $(TAKE); else ./tools/promo_sim $(TAKES); fi
 
 # Play every level with a bot on the Mac and print how each one went.
 levelbot:
