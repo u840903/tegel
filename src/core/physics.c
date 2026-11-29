@@ -267,19 +267,40 @@ static void collide_bricks(Game* game, Ball* ball, bool* flipped_x, bool* flippe
 	}
 }
 
+// Each pair's distance from the paddle's centre, outermost first: the ends,
+// then inner pairs spread over the paddle.
+static const float CANNON_DX[LASER_MAX_PAIRS][LASER_MAX_PAIRS] = {
+	{ PADDLE_W / 2.0f - LASER_INSET },
+	{ PADDLE_W / 2.0f - LASER_INSET, 11.0f },
+	{ PADDLE_W / 2.0f - LASER_INSET, 13.0f, 5.0f },
+};
+
+int laser_cannons(const Game* game, float xs[2 * LASER_MAX_PAIRS])
+{
+	int pairs = game->powers.laser_pairs;
+	if (pairs < 1) pairs = 1;
+	if (pairs > LASER_MAX_PAIRS) pairs = LASER_MAX_PAIRS;
+	for (int p = 0; p < pairs; p++) {
+		xs[2 * p] = game->paddle.x - CANNON_DX[pairs - 1][p];
+		xs[2 * p + 1] = game->paddle.x + CANNON_DX[pairs - 1][p];
+	}
+	return 2 * pairs;
+}
+
 bool shots_fire(Game* game)
 {
-	int free_slots[2];
-	int n = 0;
-	for (int i = 0; i < MAX_SHOTS && n < 2; i++)
-		if (!game->powers.shots[i].active)
-			free_slots[n++] = i;
-	if (n < 2)
+	float xs[2 * LASER_MAX_PAIRS];
+	int n = laser_cannons(game, xs);
+	int active = 0;
+	for (int i = 0; i < MAX_SHOTS; i++)
+		active += game->powers.shots[i].active;
+	if (active + n > LASER_VOLLEYS * n)
 		return false;
 	float y = PADDLE_Y - PADDLE_H / 2.0f - (float)CANNON_H - (float)SHOT_H / 2.0f;
-	float dx = PADDLE_W / 2.0f - LASER_INSET;
-	game->powers.shots[free_slots[0]] = (Shot){ true, game->paddle.x - dx, y };
-	game->powers.shots[free_slots[1]] = (Shot){ true, game->paddle.x + dx, y };
+	int k = 0;
+	for (int i = 0; i < MAX_SHOTS && k < n; i++)
+		if (!game->powers.shots[i].active)
+			game->powers.shots[i] = (Shot){ true, xs[k++], y };
 	return true;
 }
 

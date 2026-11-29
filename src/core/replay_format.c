@@ -45,6 +45,7 @@ static uint32_t mix_powers(uint32_t h, const Powers* p)
 	h = mix(h, (uint32_t)p->fire_charges);
 	h = mix(h, (uint32_t)p->unstoppable_charges);
 	h = mix(h, (uint32_t)p->laser_frames);
+	h = mix(h, (uint32_t)p->laser_pairs);
 	for (int i = 0; i < MAX_SHOTS; i++) {
 		h = mix(h, p->shots[i].active);
 		if (!p->shots[i].active)

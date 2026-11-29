@@ -80,8 +80,13 @@ void explode(Game* game, int row, int col, EventList* events);
 // EVENT_BRICK_BROKEN) and the shot is gone. Shots pass through balls and capsules.
 void shots_step(Game* game, EventList* events);
 
-// Laser: fire a pair of shots from the paddle's ends into the first two free
-// slots. False (and nothing fired) if fewer than 2 slots are free.
+// Laser: the cannons' x positions (each pair symmetric about the paddle's
+// centre, outermost first). Writes them to xs and returns how many: 2 per pair
+// (laser_pairs; at least one pair).
+int laser_cannons(const Game* game, float xs[2 * LASER_MAX_PAIRS]);
+
+// Laser: fire one shot from every cannon into the first free slots. False (and
+// nothing fired) if that would put more than LASER_VOLLEYS volleys in flight.
 bool shots_fire(Game* game);
 
 // Move the falling capsules. Writes the kind of each capsule the paddle caught

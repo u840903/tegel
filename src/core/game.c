@@ -189,6 +189,12 @@ static void catch_capsules(Game* game, EventList* events)
 			add_charge(game, &game->powers.unstoppable_charges);
 			break;
 		case POWER_LASER:
+			// During Laser another L adds a pair of cannons (up to LASER_MAX_PAIRS);
+			// every catch restarts the time.
+			if (game->powers.laser_frames > 0 && game->powers.laser_pairs < LASER_MAX_PAIRS)
+				game->powers.laser_pairs++;
+			else if (game->powers.laser_frames == 0)
+				game->powers.laser_pairs = 1;
 			game->powers.laser_frames = LASER_FRAMES;
 			break;
 		default:
@@ -293,6 +299,7 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 		game->powers.fire_charges = MAX_CHARGES;
 		game->powers.unstoppable_charges = MAX_CHARGES;
 		game->powers.laser_frames = LASER_FRAMES;
+		game->powers.laser_pairs = LASER_MAX_PAIRS;
 	}
 
 	paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
@@ -300,8 +307,8 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 	// Laser: A fires a pair while 2 shot slots are free. The time counts Play frames only.
 	if ((input->a_pressed || stress) && game->powers.laser_frames > 0)
 		shots_fire(game);
-	if (game->powers.laser_frames > 0 && !finale)
-		game->powers.laser_frames--;
+	if (game->powers.laser_frames > 0 && !finale && --game->powers.laser_frames == 0)
+		game->powers.laser_pairs = 0;   // Laser over: no cannons
 
 	step_balls(game, events);
 	shots_step(game, events);

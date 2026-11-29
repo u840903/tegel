@@ -68,4 +68,4 @@ Each level got a clock: 180, 200 and 220 seconds. Seconds left at the clear scor
 
 1.  **Is the speed carry-over right?** Level 2 starts almost at top speed and Level 3 at top speed. The other way is to reset the speed at each level's start, and make later levels start a step higher.
 2.  **Are the endings too slow?** If the last corner bricks drag, a level could end at 1 or 2 bricks left, or the corners could be left empty in later levels.
-3.  **Is 3 lives for 3 levels too few?** A weaker player loses about 3 balls on the way to Level 3 (see above).
+3.  **Is 3 lives for 3 levels too few?** A weaker player loses about 3 balls on the way to Level 3 (see above). *Answered:* the author raised it to 7 lives (2026-11-29). With 7, `make levelbot` gives: good bot wins 100%, weak 94%, weaker 7% (reaching Level 3 in 55% of games).

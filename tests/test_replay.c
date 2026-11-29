@@ -308,6 +308,10 @@ static void test_checksum_covers_powers(void)
 	CHECK(game_checksum(&t) != base);
 
 	t = g;
+	t.powers.laser_pairs = 2;
+	CHECK(game_checksum(&t) != base);
+
+	t = g;
 	t.powers.shots[2].active = true;
 	uint32_t one_shot = game_checksum(&t);
 	CHECK(one_shot != base);

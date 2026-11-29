@@ -45,7 +45,7 @@
 #define DPAD_SPEED          6.0f
 
 // Rules (M2+)
-#define START_LIVES         3
+#define START_LIVES         7     // the author's choice (was 3)
 #define POINTS_BRICK        10
 #define LIFE_BONUS          500
 #define POWER_CAP_POINTS    100   // a catch at the cap: 9 balls, or 3 charges
@@ -58,6 +58,8 @@
 #define SHOT_W              1
 #define SHOT_H              6
 #define LASER_INSET         3.0f  // shots start this far in from each paddle end
+#define LASER_MAX_PAIRS     3     // each L caught during Laser adds a pair of cannons, up to 3 (6 cannons)
+#define LASER_VOLLEYS       3     // at most this many volleys in flight
 #define CANNON_H            4     // the cannons stand this tall on the paddle top
 
 // Capsule (px, px/frame). Used from M5.
@@ -174,7 +176,7 @@
 #define MAX_BALLS           9     // every ball splits in 3: 1 -> 3 -> 9
 #define MAX_CAPSULES        16    // falling at once; a level may hold at most this many capsule bricks (any kind)
 #define MAX_PARTICLES       64
-#define MAX_SHOTS           6     // laser shots in flight: 3 pairs
+#define MAX_SHOTS           18    // laser shots in flight: 3 volleys of up to 6
 #define MAX_EVENTS          96    // 9 balls can break dozens of bricks in one frame
 
 #endif

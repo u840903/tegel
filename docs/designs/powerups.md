@@ -715,6 +715,7 @@ Multiball drops from 6 to 2 by the author's decision. Update the file's comments
 #### 59. `src/config.h` (Modify)
 
 *   `LASER_FRAMES` 500, `LASER_WARN_FRAMES` 50, `MAX_SHOTS` 6, `SHOT_SPEED` 6.0f, `SHOT_W` 1, `SHOT_H` 6.
+*   As built (later, author's request 2026-11-29): Laser stacks. An L caught during Laser adds a pair of cannons (`laser_pairs`, up to `LASER_MAX_PAIRS` 3: 2, 4, then 6 cannons) and restarts the time; at 3 pairs a catch only restarts it. One press fires a shot from every cannon (`laser_cannons` gives their spots); at most `LASER_VOLLEYS` (3) volleys are in flight, so `MAX_SHOTS` is 18. When Laser ends, `laser_pairs` goes to 0. Stress keeps 3 pairs.
 *   As built: also `LASER_INSET` 3.0f (shots start 3 px in from each paddle end, under the cannon barrels) and `CANNON_H` 4 (shots start just above the cannons). The pair is fired by `shots_fire` in `physics.c`.
 
 #### 60. `src/core/types.h`, `src/core/physics.c`, `src/core/physics.h`, `src/core/game.c`, `src/core/replay_format.c` (Modify)

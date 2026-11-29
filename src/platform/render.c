@@ -620,8 +620,8 @@ static void draw_paddle_charges(const Game* game)
 	pd->sprite->addDirtyRect((LCDRect){ x, x + FIRE_W, y, y + FIRE_H });
 }
 
-// Laser: a small cannon on each end of the paddle while Laser lasts, blinking
-// during the last LASER_WARN_FRAMES. The shots leave from the barrels.
+// Laser: a small cannon at each of the paddle's cannon spots (2, 4 or 6) while
+// Laser lasts, blinking during the last LASER_WARN_FRAMES. The shots leave from the barrels.
 enum { CANNON_W = 5, BARREL_W = 1, CANNON_BLINK_TICKS = 4 };
 
 static void draw_cannons(const Game* game)
@@ -632,9 +632,10 @@ static void draw_cannons(const Game* game)
 	if (left <= LASER_WARN_FRAMES && (left / CANNON_BLINK_TICKS) % 2 == 0)
 		return;
 	int top = (int)(PADDLE_Y - PADDLE_H / 2.0f) - CANNON_H;
-	float dx = PADDLE_W / 2.0f - LASER_INSET;
-	for (int side = -1; side <= 1; side += 2) {
-		int barrel_x = (int)(game->paddle.x + (float)side * dx);
+	float xs[2 * LASER_MAX_PAIRS];
+	int n = laser_cannons(game, xs);
+	for (int i = 0; i < n; i++) {
+		int barrel_x = (int)xs[i];
 		int x = barrel_x - CANNON_W / 2;
 		// A two-row base and a one-pixel barrel.
 		pd->graphics->fillRect(x, top + CANNON_H - 2, CANNON_W, 2, kColorWhite);

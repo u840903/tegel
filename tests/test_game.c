@@ -844,6 +844,51 @@ static void test_unstoppable_charges(void)
 		CHECK(!g.balls[i].unstoppable);
 }
 
+static int active_shots_n(const Game* g);
+
+// Stacking: each L during Laser adds a pair of cannons, up to 3 pairs.
+static void test_laser_stacking(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	for (int pairs = 1; pairs <= LASER_MAX_PAIRS + 1; pairs++) {
+		g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
+		g.capsules[0] = (Capsule){ true, g.paddle.x, PADDLE_Y - PADDLE_H / 2.0f - CAPSULE_H / 2.0f, POWER_LASER };
+		g.powers.laser_frames = pairs == 1 ? 0 : 100;   // first catch from no Laser
+		step(&g, no_input(), &ev);
+		int want = pairs <= LASER_MAX_PAIRS ? pairs : LASER_MAX_PAIRS;
+		CHECK(g.powers.laser_pairs == want);
+		CHECK(g.powers.laser_frames == LASER_FRAMES);
+		// One press fires a shot from every cannon, from distinct spots over the paddle.
+		memset(g.powers.shots, 0, sizeof(g.powers.shots));
+		g.balls[0].y = 150.0f;
+		step(&g, press_a(), &ev);
+		CHECK(active_shots_n(&g) == 2 * want);
+		float xs[2 * LASER_MAX_PAIRS];
+		CHECK(laser_cannons(&g, xs) == 2 * want);
+		for (int i = 0; i < 2 * want; i++) {
+			CHECK(xs[i] > g.paddle.x - PADDLE_W / 2.0f && xs[i] < g.paddle.x + PADDLE_W / 2.0f);
+			for (int j = 0; j < i; j++)
+				CHECK(xs[i] != xs[j]);
+		}
+	}
+	// At most LASER_VOLLEYS volleys in flight, with 6 cannons too.
+	memset(g.powers.shots, 0, sizeof(g.powers.shots));
+	for (int k = 0; k < LASER_VOLLEYS + 1; k++) {
+		g.balls[0].y = 150.0f;
+		step(&g, press_a(), &ev);
+		for (int i = 0; i < MAX_SHOTS; i++)
+			g.powers.shots[i].y = 200.0f;   // hold the shots low so none is gone
+	}
+	CHECK(active_shots_n(&g) == LASER_VOLLEYS * 2 * LASER_MAX_PAIRS);
+	// When Laser runs out, the cannons go.
+	g.powers.laser_frames = 1;
+	g.balls[0].y = 150.0f;
+	step(&g, no_input(), &ev);
+	CHECK(g.powers.laser_frames == 0 && g.powers.laser_pairs == 0);
+}
+
 static int active_shots(const Game* g)
 {
 	int n = 0;
@@ -884,11 +929,11 @@ static void test_laser(void)
 	step(&g, press_a(), &ev);
 	g.balls[0].y = 150.0f;
 	step(&g, press_a(), &ev);
-	CHECK(active_shots(&g) == MAX_SHOTS);
-	g.powers.shots[5].active = false;   // one free slot
+	CHECK(active_shots(&g) == LASER_VOLLEYS * 2);
+	g.powers.shots[5].active = false;   // room for one shot, not a pair
 	g.balls[0].y = 150.0f;
 	step(&g, press_a(), &ev);
-	CHECK(active_shots(&g) == MAX_SHOTS - 1);
+	CHECK(active_shots(&g) == LASER_VOLLEYS * 2 - 1);
 	CHECK(!g.powers.shots[5].active);
 
 	// A catch during Laser sets it back to the full time.
@@ -945,6 +990,11 @@ static void test_laser(void)
 	CHECK(active_shots(&g) == 0);
 }
 
+static int active_shots_n(const Game* g)
+{
+	return active_shots(g);
+}
+
 static void test_lives_with_multiball(void)
 {
 	Game g;
@@ -998,5 +1048,6 @@ void test_game(void)
 	test_fire_charges();
 	test_unstoppable_charges();
 	test_laser();
+	test_laser_stacking();
 	test_lives_with_multiball();
 }
