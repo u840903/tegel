@@ -728,14 +728,10 @@ static bool camera_wanted(const Game* game)
 	return game->state == STATE_LEVEL_CLEAR && game->finale_hit && game_clear_time(game) < 0;
 }
 
-static float clampf_r(float v, float lo, float hi)
-{
-	return v < lo ? lo : (v > hi ? hi : v);
-}
-
-// Aim the camera: the midpoint of the last brick and the nearest ball or shot,
-// zoomed with the slow motion and kept wide enough for both; after the hit,
-// hold on the brick, then ease back out. Smoothed every frame.
+// Aim the camera: the last brick in the centre (the author's choice; the view
+// may go past the playfield's edges), zoomed with the slow motion but kept wide
+// enough to show the nearest ball or shot; after the hit, hold on the brick,
+// then ease back out. Smoothed every frame.
 static void camera_update(const Game* game)
 {
 	float bx = brick_center_x(game->finale_col);
@@ -760,10 +756,8 @@ static void camera_update(const Game* game)
 				oy = s->y;
 			}
 		}
-		tx = (bx + ox) / 2.0f;
-		ty = (by + oy) / 2.0f;
-		float hx = (bx > ox ? bx - ox : ox - bx) / 2.0f + 40.0f;
-		float hy = (by > oy ? by - oy : oy - by) / 2.0f + 30.0f;
+		float hx = (bx > ox ? bx - ox : ox - bx) + 30.0f;
+		float hy = (by > oy ? by - oy : oy - by) + 20.0f;
 		float fit = PLAY_CX / hx < PLAY_HALF_H / hy ? PLAY_CX / hx : PLAY_HALF_H / hy;
 		tz = 1.0f + (FINALE_ZOOM_MAX - 1.0f) * (game->slow / FINALE_SLOW);
 		if (tz > fit)
@@ -789,10 +783,6 @@ static void camera_update(const Game* game)
 	cam_zoom += (tz - cam_zoom) * 0.2f;
 	cam_x += (tx - cam_x) * 0.2f;
 	cam_y += (ty - cam_y) * 0.2f;
-	// Keep the view inside the playfield.
-	float half_w = PLAY_CX / cam_zoom, half_h = PLAY_HALF_H / cam_zoom;
-	cam_x = clampf_r(cam_x, half_w, SCREEN_W - half_w);
-	cam_y = clampf_r(cam_y, WALL_TOP + half_h, SCREEN_H - half_h);
 }
 
 static int cam_sx(float x)
