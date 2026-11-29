@@ -759,6 +759,7 @@ static void draw_level_clear(const Game* game)
 #define PLAY_CY ((WALL_TOP + SCREEN_H) / 2.0f)
 #define PLAY_HALF_H ((SCREEN_H - WALL_TOP) / 2.0f)
 static bool cam_on;
+static bool paddle_visible = true;
 static float cam_x, cam_y, cam_zoom = 1.0f;
 
 // Camera mode lasts while the slow motion does; the hit cuts straight to
@@ -845,7 +846,6 @@ static void draw_camera(const Game* game)
 		if (c->active && c->power > POWER_NONE && c->power < POWER_KIND_COUNT)
 			cam_bitmap(capsule_bitmaps[c->power], c->x - CAPSULE_W / 2.0f, c->y - CAPSULE_H / 2.0f);
 	}
-	cam_bitmap(paddle_bitmap, game->paddle.x - PADDLE_W / 2.0f, PADDLE_Y - PADDLE_H / 2.0f);
 	for (int i = 0; i < game->ball_count; i++) {
 		const Ball* b = &game->balls[i];
 		cam_bitmap(ball_bitmaps[(b->fire ? 1 : 0) | (b->unstoppable ? 2 : 0)], b->x - BALL_R, b->y - BALL_R);
@@ -878,14 +878,19 @@ static void camera_sync(const Game* game)
 		camera_update(game);
 		if (!cam_on) {
 			pd->sprite->setVisible(brick_layer_sprite, 0);
-			pd->sprite->setVisible(paddle_sprite, 0);
 			cam_on = true;
 		}
 	} else if (cam_on) {
 		pd->sprite->setVisible(brick_layer_sprite, 1);
-		pd->sprite->setVisible(paddle_sprite, 1);
 		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, 0, (int)SCREEN_H });
 		cam_on = false;
+	}
+
+	// The paddle is hidden in the zoom, in LEVEL CLEAR and on YOU WIN (the author's choice).
+	bool paddle_shown = !cam_on && game->state != STATE_LEVEL_CLEAR && game->state != STATE_WIN;
+	if (paddle_shown != paddle_visible) {
+		pd->sprite->setVisible(paddle_sprite, paddle_shown ? 1 : 0);
+		paddle_visible = paddle_shown;
 	}
 }
 
