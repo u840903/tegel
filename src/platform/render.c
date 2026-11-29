@@ -487,6 +487,43 @@ static void draw_paddle_charges(const Game* game)
 	pd->sprite->addDirtyRect((LCDRect){ x, x + FIRE_W, y, y + FIRE_H });
 }
 
+// Laser: a small cannon on each end of the paddle while Laser lasts, blinking
+// during the last LASER_WARN_FRAMES. The shots leave from the barrels.
+enum { CANNON_W = 5, BARREL_W = 1, CANNON_BLINK_TICKS = 4 };
+
+static void draw_cannons(const Game* game)
+{
+	int left = game->powers.laser_frames;
+	if (left <= 0)
+		return;
+	if (left <= LASER_WARN_FRAMES && (left / CANNON_BLINK_TICKS) % 2 == 0)
+		return;
+	int top = (int)(PADDLE_Y - PADDLE_H / 2.0f) - CANNON_H;
+	float dx = PADDLE_W / 2.0f - LASER_INSET;
+	for (int side = -1; side <= 1; side += 2) {
+		int barrel_x = (int)(game->paddle.x + (float)side * dx);
+		int x = barrel_x - CANNON_W / 2;
+		// A two-row base and a one-pixel barrel.
+		pd->graphics->fillRect(x, top + CANNON_H - 2, CANNON_W, 2, kColorWhite);
+		pd->graphics->fillRect(barrel_x, top, BARREL_W, CANNON_H - 2, kColorWhite);
+		pd->sprite->addDirtyRect((LCDRect){ x, x + CANNON_W, top, top + CANNON_H });
+	}
+}
+
+// Laser shots: thin white lines, each with its own dirty rect.
+static void draw_shots(const Game* game)
+{
+	for (int i = 0; i < MAX_SHOTS; i++) {
+		const Shot* shot = &game->powers.shots[i];
+		if (!shot->active)
+			continue;
+		int x = (int)shot->x;
+		int y = (int)(shot->y - (float)SHOT_H / 2.0f);
+		pd->graphics->fillRect(x, y, SHOT_W, SHOT_H, kColorWhite);
+		pd->sprite->addDirtyRect((LCDRect){ x, x + SHOT_W, y, y + SHOT_H });
+	}
+}
+
 // The capsule banner, drawn under the moving objects so balls stay visible.
 static void draw_banner(void)
 {
@@ -505,7 +542,9 @@ static void render_overlay(const Game* game)
 		return;
 
 	draw_banner();
+	draw_cannons(game);
 	draw_paddle_charges(game);
+	draw_shots(game);
 
 	for (int i = 0; i < MAX_CAPSULES; i++) {
 		const Capsule* c = &game->capsules[i];

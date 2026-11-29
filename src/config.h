@@ -51,6 +51,15 @@
 #define POWER_CAP_POINTS    100   // a catch at the cap: 9 balls, or 3 charges
 #define MAX_CHARGES         3     // fire or Unstoppable charges waiting on the paddle (each)
 
+// Laser (frames, px, px/frame). See docs/designs/powerups.md §6.
+#define LASER_FRAMES        500   // 10 s of Laser per catch
+#define LASER_WARN_FRAMES   50    // the cannons blink during the last second
+#define SHOT_SPEED          6.0f  // up; less than BRICK_H, so a shot never skips a brick
+#define SHOT_W              1
+#define SHOT_H              6
+#define LASER_INSET         3.0f  // shots start this far in from each paddle end
+#define CANNON_H            4     // the cannons stand this tall on the paddle top
+
 // Capsule (px, px/frame). Used from M5.
 #define CAPSULE_W           16.0f
 #define CAPSULE_H           8.0f
@@ -112,6 +121,7 @@
 #define MAX_BALLS           9     // every ball splits in 3: 1 -> 3 -> 9
 #define MAX_CAPSULES        16    // falling at once; a level may hold at most this many capsule bricks (any kind)
 #define MAX_PARTICLES       64
+#define MAX_SHOTS           6     // laser shots in flight: 3 pairs
 #define MAX_EVENTS          96    // 9 balls can break dozens of bricks in one frame
 
 #endif

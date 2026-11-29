@@ -81,13 +81,22 @@ typedef struct {
 	int dropped;
 } EventList;
 
+// A laser shot; x, y is its centre. It flies straight up.
+typedef struct {
+	bool active;
+	float x, y;
+} Shot;
+
 // Power-up state carried by the paddle. See docs/designs/powerups.md.
 // Every field here is in the checksum: when adding one, add it to mix_powers
 // (core/replay_format.c) and to test_checksum_covers_powers (tests/test_replay.c).
-// Covered now: fire_charges, unstoppable_charges, Ball.fire, Ball.unstoppable.
+// Covered now: fire_charges, unstoppable_charges, laser_frames, shots (active,
+// x, y), Ball.fire, Ball.unstoppable.
 typedef struct {
 	int fire_charges;   // 0..MAX_CHARGES
 	int unstoppable_charges;   // 0..MAX_CHARGES
+	int laser_frames;   // Play frames of Laser left, 0..LASER_FRAMES
+	Shot shots[MAX_SHOTS];
 } Powers;
 
 typedef enum {

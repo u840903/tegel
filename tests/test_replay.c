@@ -199,6 +199,7 @@ static void test_stress_scene(void)
 
 	int broken_before = g.bricks_broken;
 	bool always_full = true, always_three = true;
+	int most_shots = 0;
 	for (int f = 0; f < 6000; f++) {
 		GameInput in = { 0 };
 		in.crank_hundredths = (int16_t)((f % 200) < 100 ? 300 : -300);
@@ -206,6 +207,11 @@ static void test_stress_scene(void)
 		game_step(&g, &in, &ev);
 		if (g.bricks_left != BRICK_ROWS * BRICK_COLS) always_full = false;
 		if (g.ball_count != MAX_BALLS) always_three = false;
+		int shots = 0;
+		for (int i = 0; i < MAX_SHOTS; i++)
+			if (g.powers.shots[i].active)
+				shots++;
+		if (shots > most_shots) most_shots = shots;
 		if (g.state != STATE_PLAY) break;
 	}
 	CHECK(g.state == STATE_PLAY);
@@ -220,6 +226,10 @@ static void test_stress_scene(void)
 	// Counted from the game, not from events: an explosion (M8) sends one event
 	// for up to 9 bricks.
 	CHECK(g.bricks_broken - broken_before > 100);
+	// Laser fires constantly: topped up each frame (then counted down once),
+	// every shot slot used.
+	CHECK(g.powers.laser_frames == LASER_FRAMES - 1);
+	CHECK(most_shots == MAX_SHOTS);
 	// Every ball burns with Unstoppable.
 	for (int i = 0; i < g.ball_count; i++)
 		CHECK(g.balls[i].fire && g.balls[i].unstoppable);
@@ -268,6 +278,20 @@ static void test_checksum_covers_powers(void)
 	t = g;
 	t.powers.unstoppable_charges = 1;
 	CHECK(game_checksum(&t) != base);
+
+	t = g;
+	t.powers.laser_frames = 1;
+	CHECK(game_checksum(&t) != base);
+
+	t = g;
+	t.powers.shots[2].active = true;
+	uint32_t one_shot = game_checksum(&t);
+	CHECK(one_shot != base);
+	t.powers.shots[2].x = 5.0f;
+	CHECK(game_checksum(&t) != one_shot);
+	t.powers.shots[2].x = 0.0f;
+	t.powers.shots[2].y = 5.0f;
+	CHECK(game_checksum(&t) != one_shot);
 
 	t = g;
 	t.ball_count = 1;
