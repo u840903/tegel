@@ -5,6 +5,8 @@
 
 #include "core/game.h"
 #include "core/physics.h"
+#include "core/level.h"
+#include "levels/level_list.h"
 
 static Settings default_settings(void)
 {
@@ -137,6 +139,23 @@ static void test_game_over_after_last_life(void)
 	CHECK(!g.new_high_score);
 }
 
+// Break the last brick of the current level with a ball aimed straight at it.
+static void clear_level(Game* g, EventList* ev)
+{
+	for (int r = 0; r < BRICK_ROWS; r++)
+		for (int c = 0; c < BRICK_COLS; c++)
+			g->bricks[r][c].alive = false;
+	g->bricks[7][4].alive = true;
+	g->bricks_left = 1;
+	g->ball_count = 1;
+	g->balls[0].x = brick_center_x(4);
+	g->balls[0].y = brick_center_y(7) + 20.0f;
+	g->balls[0].vx = 0.0f;
+	g->balls[0].vy = -g->speed;
+	for (int i = 0; i < 20 && g->state == STATE_PLAY; i++)
+		step(g, no_input(), ev);
+}
+
 static void test_clearing_all_bricks_wins(void)
 {
 	Game g;
@@ -144,30 +163,42 @@ static void test_clearing_all_bricks_wins(void)
 	int ended = 0;
 
 	start_and_launch(&g, &ev);
-	// Leave one brick and aim the ball straight at it.
-	for (int r = 0; r < BRICK_ROWS; r++)
-		for (int c = 0; c < BRICK_COLS; c++)
-			g.bricks[r][c].alive = false;
-	g.bricks[7][4].alive = true;
-	g.bricks_left = 1;
-	g.balls[0].x = brick_center_x(4);
-	g.balls[0].y = brick_center_y(7) + 20.0f;
-	g.balls[0].vx = 0.0f;
-	g.balls[0].vy = -g.speed;
+	CHECK(LEVEL_COUNT >= 2);
 
+	// Clearing a level that is not the last leads to the next level's serve,
+	// keeping the score, the lives and the bricks broken (which set the speed).
 	int score_before = g.score;
-	for (int i = 0; i < 20 && g.state == STATE_PLAY; i++)
-		step(&g, no_input(), &ev);
+	g.bricks_broken = 55;
+	g.lives = 2;
+	clear_level(&g, &ev);
 	CHECK(g.state == STATE_LEVEL_CLEAR);
 	CHECK(g.score == score_before + POINTS_BRICK);
+	for (int i = 0; i < LEVEL_CLEAR_FRAMES; i++)
+		step(&g, no_input(), &ev);
+	CHECK(g.state == STATE_SERVE);
+	CHECK(g.level == 1);
+	CHECK(g.lives == 2);
+	CHECK(g.bricks_broken == 56);
+	CHECK(g.speed == BALL_SPEED_START + 5.0f * BALL_SPEED_STEP);
+	Game fresh;
+	level_load(LEVELS[1], &fresh);
+	CHECK(g.bricks_left == fresh.bricks_left);
+	CHECK(memcmp(g.bricks, fresh.bricks, sizeof(g.bricks)) == 0);
 
+	// Clearing the last level wins, with the lives bonus.
+	step(&g, press_a(), &ev);
+	CHECK(g.state == STATE_PLAY);
+	g.level = LEVEL_COUNT - 1;
+	score_before = g.score;
+	clear_level(&g, &ev);
+	CHECK(g.state == STATE_LEVEL_CLEAR);
 	for (int i = 0; i < LEVEL_CLEAR_FRAMES; i++) {
 		step(&g, no_input(), &ev);
 		ended += count_events(&ev, EVENT_GAME_ENDED);
 	}
 	CHECK(g.state == STATE_WIN);
 	CHECK(ended == 1);
-	CHECK(g.score == score_before + POINTS_BRICK + START_LIVES * LIFE_BONUS);
+	CHECK(g.score == score_before + POINTS_BRICK + 2 * LIFE_BONUS);
 }
 
 static void test_docking_pauses_serve_and_play_only(void)

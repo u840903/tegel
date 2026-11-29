@@ -302,6 +302,7 @@ Power-ups beyond multiball (Fireball, Unstoppable, Laser) are designed in [power
     *   an unknown symbol
 
     `level_check` is never called while the game runs.
+*   As built (2026-11-29): the symbols now include the power-up letters (see [powerups.md](powerups.md) §1). There are three levels: Level 1, Level 2 (Pillars) and Level 3 (Vault). How they were designed and playtested: [docs/planning/level_design_notes.md](../planning/level_design_notes.md). `make levelbot` plays every level with a bot on the Mac.
 
 ### 10. Events and effects
 

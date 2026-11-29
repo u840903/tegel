@@ -71,7 +71,7 @@ HOST_FLAGS = -std=c11 $(WARN) -fsanitize=address,undefined -g -Isrc
 TEST_SRC  = $(wildcard src/core/*.c src/levels/*.c tests/*.c)
 CORE_SRC  = $(wildcard src/core/*.c src/levels/*.c)
 
-.PHONY: test replay install sim fetch-rec
+.PHONY: test replay levelbot install sim fetch-rec
 
 test:
 	@if [ -d src/core ] && grep -rnE '\b(malloc|calloc|realloc|free|sinf|cosf|atan2f)[[:space:]]*\(' src/core; then \
@@ -84,6 +84,11 @@ replay:
 	@if [ -z "$(REC)" ]; then echo "usage: make replay REC=recordings/<name>.dat [FRAME=N]"; exit 1; fi
 	$(HOST_CC) $(HOST_FLAGS) $(CORE_SRC) tools/replay.c -o tools/replay
 	./tools/replay $(REC) $(FRAME)
+
+# Play every level with a bot on the Mac and print how each one went.
+levelbot:
+	$(HOST_CC) -std=c11 $(WARN) -O2 -Isrc $(CORE_SRC) tools/levelbot.c -o tools/levelbot -lm
+	./tools/levelbot
 
 # Copy the built game to a USB-connected Playdate and start it.
 install: all
