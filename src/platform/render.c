@@ -37,6 +37,7 @@ static LCDBitmapTable* banner_table;
 enum { CLEAR_SWEEP_FRAMES = 16, CLEAR_TABLE_FRAMES = 2 * CLEAR_SWEEP_FRAMES + 1 };
 static LCDBitmapTable* level_clear_table;
 static LCDBitmapTable* you_win_table;   // the same layout, for YOU WIN
+static LCDBitmapTable* tegel_table;     // the same layout, 280 wide, for the title
 // All bricks live in one screen-sized bitmap shown by one opaque sprite.
 // A cell is redrawn only when it changes. (Design §14 fallback: 128 brick
 // sprites made every moving sprite's dirty area check all of them.)
@@ -102,6 +103,36 @@ static int text_width(const char* text)
 static void draw_text_centered(const char* text, int center_x, int y)
 {
 	draw_text(text, center_x - text_width(text) / 2, y);
+}
+
+// "PRESS (A) ...": the A drawn as a round Playdate A button, a white disc with
+// a black A. after is the text after the button (may be "").
+// The font's A is 4x7 px at columns 2-5, rows 0-6 of its 8x8 cell. A 12x13
+// disc centres it exactly: 4 px each side, 3 above and below.
+enum { BUTTON_D = 12, BUTTON_H = 13, BUTTON_GAP = 6, BUTTON_A_X = 2, BUTTON_A_Y = 3 };
+
+static int press_a_width(const char* after)
+{
+	int w = text_width("PRESS") + BUTTON_GAP + BUTTON_D;
+	if (after[0] != '\0')
+		w += BUTTON_GAP + text_width(after);
+	return w;
+}
+
+static void draw_press_a(int center_x, int y, const char* after)
+{
+	int x = center_x - press_a_width(after) / 2;
+	draw_text("PRESS", x, y);
+	x += text_width("PRESS") + BUTTON_GAP;
+	int font_h = pd->graphics->getFontHeight(font);
+	int by = y + (font_h - 1) / 2 - BUTTON_H / 2;   // the disc's middle on the text's middle
+	pd->graphics->fillEllipse(x, by, BUTTON_D, BUTTON_H, 0.0f, 360.0f, kColorWhite);
+	pd->graphics->setDrawMode(kDrawModeFillBlack);
+	pd->graphics->drawText("A", 1, kASCIIEncoding, x + BUTTON_A_X, by + BUTTON_A_Y);
+	pd->graphics->setDrawMode(kDrawModeCopy);
+	x += BUTTON_D + BUTTON_GAP;
+	if (after[0] != '\0')
+		draw_text(after, x, y);
 }
 
 // ---- placeholder bitmaps ----------------------------------------------------
@@ -330,13 +361,14 @@ static void draw_end(LCDBitmap* art, const char* headline, const char* score_lin
 {
 	const char* line2 = shown_new_high ? "NEW HIGH SCORE" : score_line;
 	if (art == NULL) {
-		draw_box(headline, line2, "PRESS A");
+		draw_box(headline, line2, NULL);
+		draw_press_a((int)SCREEN_W / 2, BOX_Y + 60, "");
 		return;
 	}
 	pd->graphics->drawBitmap(art, 0, 0, kBitmapUnflipped);
 	draw_text_centered(headline, ART_TEXT_CX, ART_TEXT_Y);
 	draw_text_centered(line2, ART_TEXT_CX, ART_TEXT_Y + ART_LINE_H);
-	draw_text_centered("PRESS A", ART_TEXT_CX, ART_TEXT_Y + 2 * ART_LINE_H);
+	draw_press_a(ART_TEXT_CX, ART_TEXT_Y + 2 * ART_LINE_H, "");
 }
 
 static void draw_screen(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
@@ -359,15 +391,16 @@ static void draw_screen(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 		if (title_bitmap != NULL) {
 			// The art is black on the left: white text there, above and below the comet.
 			int left_cx = 140;
+			// TEGEL and PRESS A are animated in the overlay (draw_title).
 			pd->graphics->drawBitmap(title_bitmap, 0, 0, kBitmapUnflipped);
-			draw_text_centered("T E G E L", left_cx, 36);
-			draw_text_centered("PRESS A TO START", left_cx, 176);
+			if (tegel_table == NULL)
+				draw_text_centered("T E G E L", left_cx, 36);
 			draw_text_centered(best_line, left_cx, 202);
 			break;
 		}
 		pd->graphics->fillRect(0, 0, (int)SCREEN_W, (int)SCREEN_H, kColorBlack);
 		draw_text_centered("T E G E L", cx, 70);
-		draw_text_centered("PRESS A TO START", cx, 130);
+		draw_press_a(cx, 130, "TO START");
 		draw_text_centered(best_line, cx, 170);
 		break;
 	}
@@ -431,6 +464,7 @@ void render_init(LCDFont* game_font)
 	banner_table = art_load_table("images/banner", (POWER_KIND_COUNT - 1) * BANNER_ANIM_FRAMES);
 	level_clear_table = art_load_table("images/level-clear", CLEAR_TABLE_FRAMES);
 	you_win_table = art_load_table("images/you-win", CLEAR_TABLE_FRAMES);
+	tegel_table = art_load_table("images/tegel", CLEAR_TABLE_FRAMES);
 
 	brick_table = art_load_table("images/brick", 2);
 	if (brick_table != NULL) {
@@ -653,8 +687,10 @@ static void draw_you_win(const Game* game)
 		overlay_line("NEW HIGH SCORE", WIN_LINE3_Y);
 	else if (t >= landed && game->new_high_score)
 		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, WIN_LINE3_Y, WIN_LINE3_Y + CLEAR_TEXT_H });
-	if (t >= WIN_PRESS_A_FRAMES && (t / 25) % 2 == 0)
-		overlay_line("PRESS A", WIN_PRESS_Y);
+	if (t >= WIN_PRESS_A_FRAMES && (t / 25) % 2 == 0) {
+		draw_press_a((int)SCREEN_W / 2, WIN_PRESS_Y, "");
+		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, WIN_PRESS_Y - 2, WIN_PRESS_Y + CLEAR_TEXT_H });
+	}
 	else if (t >= WIN_PRESS_A_FRAMES)
 		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, WIN_PRESS_Y, WIN_PRESS_Y + CLEAR_TEXT_H });
 }
@@ -672,8 +708,43 @@ static void draw_level_clear(const Game* game)
 	}
 }
 
+// The title, over the author's picture: the TEGEL banner (revealed, then a
+// shine every TITLE_SHINE_EVERY frames), PRESS (A) TO START blinking, and the
+// sparks at the comet's impact (fx.c).
+enum { TITLE_CX = 140, TITLE_BANNER_Y = 36, TITLE_PRESS_Y = 176, TITLE_W = 280 };
+
+static void draw_title(const Game* game)
+{
+	if (title_bitmap == NULL)
+		return;   // the plain title has no animation
+	int t = game->state_timer;
+	if (tegel_table != NULL) {
+		int frame = CLEAR_TABLE_FRAMES - 1;
+		if (t < CLEAR_SWEEP_FRAMES)
+			frame = t;
+		else {
+			int phase = (t - CLEAR_SWEEP_FRAMES) % TITLE_SHINE_EVERY;
+			int shine = phase - (TITLE_SHINE_EVERY - CLEAR_SWEEP_FRAMES);
+			if (shine >= 0)
+				frame = CLEAR_SWEEP_FRAMES + shine;
+		}
+		pd->graphics->drawBitmap(pd->graphics->getTableBitmap(tegel_table, frame), TITLE_CX - TITLE_W / 2,
+		                         TITLE_BANNER_Y, kBitmapUnflipped);
+		pd->sprite->addDirtyRect((LCDRect){ TITLE_CX - TITLE_W / 2, TITLE_CX + TITLE_W / 2, TITLE_BANNER_Y,
+		                                    TITLE_BANNER_Y + BANNER_H });
+	}
+	if (t % TITLE_BLINK_FRAMES < TITLE_BLINK_FRAMES * 2 / 3)
+		draw_press_a(TITLE_CX, TITLE_PRESS_Y, "TO START");
+	pd->sprite->addDirtyRect((LCDRect){ 0, TITLE_W, TITLE_PRESS_Y - 2, TITLE_PRESS_Y + CLEAR_TEXT_H });
+	fx_draw_particles();
+}
+
 static void render_overlay(const Game* game)
 {
+	if (game->state == STATE_TITLE) {
+		draw_title(game);
+		return;
+	}
 	if (state_has_screen(game->state))
 		return;
 	if (game->state == STATE_LEVEL_CLEAR || game->state == STATE_WIN) {

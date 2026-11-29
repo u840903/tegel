@@ -84,6 +84,14 @@
 #define WIN_FIREWORK_EVERY  14    // a firework burst every this many frames
 #define FX_FIREWORK_PARTICLES 14
 
+// Title screen (frames into the state): the TEGEL banner shines every
+// TITLE_SHINE_EVERY frames, PRESS A blinks, sparks fly off the comet's impact.
+#define TITLE_SHINE_EVERY   150
+#define TITLE_BLINK_FRAMES  60    // PRESS A: one on-off cycle
+#define TITLE_SPARK_EVERY   3     // a few sparks at the impact every this many frames
+#define TITLE_IMPACT_X      296.0f   // where the comet meets the bricks in title.png
+#define TITLE_IMPACT_Y      119.0f
+
 // Level clock: each level sets its own seconds (Level.seconds). The clock
 // counts Play frames only and stops at 0 without penalty. Seconds left at a
 // level clear score TIME_BONUS_PER_SECOND each.

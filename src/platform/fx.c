@@ -141,6 +141,28 @@ static void firework(float x, float y)
 	}
 }
 
+// Title sparks: a few chips thrown off the impact, up and down.
+static void sparks(float x, float y)
+{
+	int group = next_group;
+	next_group = (next_group + 1) % PARTICLE_GROUPS;
+	for (int i = 0; i < 3; i++) {
+		Particle* p = &particles[next_particle];
+		next_particle = (next_particle + 1) % MAX_PARTICLES;
+		p->active = true;
+		p->group = group;
+		// From the top or bottom edge of the comet's head, outward, so the
+		// white chips fly over the dark background, not the white head.
+		float side = (rng_next() & 1u) ? 1.0f : -1.0f;
+		p->x = x + rng_range(-14.0f, 4.0f);
+		p->y = y + side * rng_range(18.0f, 26.0f);
+		p->vx = rng_range(-2.0f, 1.0f);
+		p->vy = side * rng_range(0.8f, 2.5f);
+		p->size = 2;
+		p->life = FX_PARTICLE_LIFE - (int)(rng_next() % 6u);
+	}
+}
+
 // Where the YOU WIN fireworks go off, in turn: around the banner and the text.
 static const float FIREWORK_SPOTS[][2] = {
 	{ 70.0f, 50.0f }, { 330.0f, 60.0f }, { 200.0f, 30.0f }, { 110.0f, 150.0f },
@@ -284,6 +306,10 @@ static const int SHAKE_DY[FX_SHAKE_FRAMES] = { -FX_SHAKE_PX / 2, FX_SHAKE_PX, -F
 void fx_frame(const Game* game, const EventList* events)
 {
 	bool frozen = game->state == STATE_PAUSED;
+
+	// Title: sparks keep flying off where the comet hits the bricks.
+	if (game->state == STATE_TITLE && game->state_timer % TITLE_SPARK_EVERY == 0)
+		sparks(TITLE_IMPACT_X, TITLE_IMPACT_Y);
 
 	// YOU WIN: fireworks on a steady beat (sfx.c pops on the same frames).
 	if (game->state == STATE_WIN && game->state_timer % WIN_FIREWORK_EVERY == 0) {

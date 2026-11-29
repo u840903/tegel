@@ -260,7 +260,7 @@ def make_banners(glyphs):
 
 CLEAR_SWEEP = BANNER_SWEEP   # must match CLEAR_SWEEP_FRAMES in render.c
 
-def make_lasting_banner(glyphs, word, name):
+def make_lasting_banner(glyphs, word, name, w=400):
     """A lasting banner (LEVEL CLEAR, YOU WIN), in the capsule banners' style: the
     glow sweeps in and lights the letters, which stay lit (frames 0 to
     CLEAR_SWEEP-1). Then a shine: the glow passes over the lit letters again,
@@ -270,14 +270,14 @@ def make_lasting_banner(glyphs, word, name):
     radius = 64.0
     slant = 0.75
     reach = radius + 16 * slant
-    span = 400 + 2 * reach
-    text = Image.new("RGBA", (400, 32), CLEAR)
-    draw_word(text, word, (400 - word_width(word, 3)) // 2, 5, 3, glyphs)
+    span = w + 2 * reach
+    text = Image.new("RGBA", (w, 32), CLEAR)
+    draw_word(text, word, (w - word_width(word, 3)) // 2, 5, 3, glyphs)
 
     def frame(c, lit_behind, lit_ahead):
-        f = Image.new("RGBA", (400, 32), CLEAR)
+        f = Image.new("RGBA", (w, 32), CLEAR)
         for y in range(32):
-            for x in range(400):
+            for x in range(w):
                 threshold = (bayer[y % 4][x % 4] + 0.5) / 16.0
                 is_text = text.getpixel((x, y))[3] > 0
                 u = x + slant * (y - 16)
@@ -294,7 +294,7 @@ def make_lasting_banner(glyphs, word, name):
     for k in range(CLEAR_SWEEP):   # shine over lit letters
         frames.append(frame(-reach + span * k / (CLEAR_SWEEP - 1), True, True))
     frames.append(frame(-10000.0, True, True))   # hold: lit letters, no glow
-    save(table(frames), name + "-table-400-32.png")
+    save(table(frames), "%s-table-%d-32.png" % (name, w))
 
 def rounded_bar(y0, y1):
     """A 48 px wide bar from row y0 to y1 with its four corner pixels cut off."""
@@ -429,6 +429,7 @@ def main():
     make_banners(glyphs)
     make_lasting_banner(glyphs, "LEVEL CLEAR", "level-clear")
     make_lasting_banner(glyphs, "YOU WIN", "you-win")
+    make_lasting_banner(glyphs, "TEGEL", "tegel", 280)   # the title: over the black left part of the picture
     make_crank_prompt()
     make_scorebar()
     make_gameover()
