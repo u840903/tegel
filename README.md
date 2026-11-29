@@ -9,12 +9,6 @@ Turn the crank, break the bricks, and catch what falls: balls that split into ni
   <img src="docs/images/device-play.png" alt="The Vault, ready to serve" width="49%">
 </p>
 
-## The last brick
-
-When a ball is about to break the last brick, the game drops into slow motion, the camera zooms in, and the brick goes off with a shockwave:
-
-![The last brick: slow motion, zoom, explosion, LEVEL CLEAR](docs/images/finale.gif)
-
 ## Features
 
 - **The crank is the paddle.** The faster you turn, the further it goes.
