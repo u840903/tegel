@@ -21,7 +21,7 @@ static void place_ball_on_paddle(Game* game)
 	ball->vy = 0.0f;
 }
 
-// Clear every power-up: charges and each ball's effects.
+// Clear every power-up: charges, Laser and its shots, and each ball's effects.
 static void powers_reset(Game* game)
 {
 	game->powers = (Powers){ 0 };
@@ -155,8 +155,8 @@ static void add_charge(Game* game, int* charges)
 
 // Apply each capsule caught this frame, in slot order. Multiball splits every
 // ball, or gives points at the ball cap. Fireball and Unstoppable add a charge to the
-// paddle, replacing any charges of the other kind, or give points at MAX_CHARGES. Laser only sends the catch event until
-// its own milestone (docs/designs/powerups.md).
+// paddle, replacing any charges of the other kind, or give points at MAX_CHARGES.
+// Laser sets the laser time back to LASER_FRAMES (docs/designs/powerups.md).
 static void catch_capsules(Game* game, EventList* events)
 {
 	uint8_t caught[MAX_CAPSULES];
@@ -176,6 +176,9 @@ static void catch_capsules(Game* game, EventList* events)
 		case POWER_UNSTOPPABLE:
 			game->powers.fire_charges = 0;
 			add_charge(game, &game->powers.unstoppable_charges);
+			break;
+		case POWER_LASER:
+			game->powers.laser_frames = LASER_FRAMES;
 			break;
 		default:
 			break;
@@ -215,17 +218,27 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 	}
 
 	if (stress) {
-		// Stress tops up: every ball burns with Unstoppable, and the charges are full.
+		// Stress tops up: every ball burns with Unstoppable, the charges and
+		// the laser time are full, and A is pressed (below).
 		for (int i = 0; i < game->ball_count; i++) {
 			game->balls[i].fire = true;
 			game->balls[i].unstoppable = true;
 		}
 		game->powers.fire_charges = MAX_CHARGES;
 		game->powers.unstoppable_charges = MAX_CHARGES;
+		game->powers.laser_frames = LASER_FRAMES;
 	}
 
 	paddle_apply_crank(&game->paddle, input->crank_hundredths, &game->settings);
+
+	// Laser: A fires a pair while 2 shot slots are free. The time counts Play frames only.
+	if ((input->a_pressed || stress) && game->powers.laser_frames > 0)
+		shots_fire(game);
+	if (game->powers.laser_frames > 0)
+		game->powers.laser_frames--;
+
 	step_balls(game, events);
+	shots_step(game, events);
 
 	catch_capsules(game, events);
 

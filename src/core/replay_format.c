@@ -43,7 +43,16 @@ static uint32_t mix_settings(uint32_t h, const Settings* s)
 static uint32_t mix_powers(uint32_t h, const Powers* p)
 {
 	h = mix(h, (uint32_t)p->fire_charges);
-	return mix(h, (uint32_t)p->unstoppable_charges);
+	h = mix(h, (uint32_t)p->unstoppable_charges);
+	h = mix(h, (uint32_t)p->laser_frames);
+	for (int i = 0; i < MAX_SHOTS; i++) {
+		h = mix(h, p->shots[i].active);
+		if (!p->shots[i].active)
+			continue;
+		h = mix_float(h, p->shots[i].x);
+		h = mix_float(h, p->shots[i].y);
+	}
+	return h;
 }
 
 uint32_t game_checksum(const Game* g)

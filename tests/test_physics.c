@@ -383,8 +383,85 @@ static void test_unstoppable_ball(void)
 	CHECK(count_type(&ev, EVENT_BRICK_BROKEN) == 0);
 }
 
+static void test_shots(void)
+{
+	Game g;
+	EventList ev = { 0 };
+
+	// A shot breaks the first living brick in its column and is gone.
+	full_grid(&g);
+	for (int r = 4; r < BRICK_ROWS; r++) {
+		g.bricks[r][5].alive = false;
+		g.bricks_left--;
+	}
+	g.bricks[3][5].power = POWER_FIRE;
+	float x = brick_center_x(5);
+	g.powers.shots[0] = (Shot){ true, x, PADDLE_Y - 10.0f };
+	int frames = 0;
+	while (g.powers.shots[0].active && frames < 100) {
+		shots_step(&g, &ev);
+		frames++;
+	}
+	CHECK(!g.bricks[3][5].alive);
+	CHECK(g.bricks[2][5].alive);
+	CHECK(g.bricks_broken == 1);
+	CHECK(g.score == POINTS_BRICK);
+	CHECK(count_type(&ev, EVENT_BRICK_BROKEN) == 1);
+	CHECK(count_type(&ev, EVENT_EXPLOSION) == 0);
+	CHECK(g.capsules[0].active && g.capsules[0].power == POWER_FIRE);
+
+	// The shot never skips a brick: one at every height below a brick's bottom
+	// edge breaks that brick, not the one above.
+	for (int start = 0; start < 12; start++) {
+		full_grid(&g);
+		ev.count = 0;
+		g.bricks[BRICK_ROWS - 1][0].alive = false;
+		g.powers.shots[0] = (Shot){ true, brick_center_x(0),
+		                            BRICK_TOP + (float)BRICK_ROWS * BRICK_H + (float)SHOT_H / 2.0f + (float)start };
+		while (g.powers.shots[0].active)
+			shots_step(&g, &ev);
+		CHECK(!g.bricks[BRICK_ROWS - 2][0].alive);
+		CHECK(g.bricks[BRICK_ROWS - 3][0].alive);
+	}
+
+	// A shot at the top wall is gone, and a shot outside the grid hits nothing.
+	memset(&g, 0, sizeof(g));
+	full_grid(&g);
+	g.powers.shots[1] = (Shot){ true, 3.0f, 150.0f };                  // left of the grid
+	g.powers.shots[2] = (Shot){ true, SCREEN_W - 3.0f, 150.0f };       // right of the grid
+	ev.count = 0;
+	for (int i = 0; i < 100; i++)
+		shots_step(&g, &ev);
+	CHECK(!g.powers.shots[1].active && !g.powers.shots[2].active);
+	CHECK(g.bricks_broken == 0 && ev.count == 0);
+
+	// Shots pass through balls and capsules.
+	memset(&g, 0, sizeof(g));
+	g.ball_count = 1;
+	g.balls[0] = (Ball){ 100.0f, 150.0f, 0.0f, 0.0f, false, false };
+	g.capsules[0] = (Capsule){ true, 100.0f, 130.0f, POWER_MULTIBALL };
+	g.powers.shots[0] = (Shot){ true, 100.0f, 170.0f };
+	for (int i = 0; i < 10; i++)
+		shots_step(&g, &ev);
+	CHECK(g.powers.shots[0].active && g.powers.shots[0].y == 170.0f - 10.0f * SHOT_SPEED);
+	CHECK(g.capsules[0].active && g.ball_count == 1);
+
+	// shots_fire fills the first two free slots, and needs two.
+	memset(&g, 0, sizeof(g));
+	g.paddle.x = 200.0f;
+	g.powers.shots[0].active = true;
+	CHECK(shots_fire(&g));
+	CHECK(g.powers.shots[1].active && g.powers.shots[2].active && !g.powers.shots[3].active);
+	CHECK(g.powers.shots[1].x < 200.0f && g.powers.shots[2].x > 200.0f);
+	for (int i = 0; i < MAX_SHOTS - 1; i++)
+		g.powers.shots[i].active = true;
+	CHECK(!shots_fire(&g));
+	CHECK(!g.powers.shots[MAX_SHOTS - 1].active);
+}
+
 void test_physics(void)
 {
+	test_shots();
 	test_unstoppable_ball();
 	test_explode();
 	test_fire_ball_hits_brick();

@@ -494,7 +494,7 @@ static void put_capsule_on_paddle(Game* g, int slot, PowerKind power)
 	g->capsules[slot] = (Capsule){ true, g->paddle.x, PADDLE_Y - PADDLE_H / 2.0f - CAPSULE_H / 2.0f, (uint8_t)power };
 }
 
-// Until its own milestone, a Laser catch only sends the catch event. A capsule with POWER_NONE is ignored.
+// A Laser catch sends the catch event and starts Laser, nothing else. A capsule with POWER_NONE is ignored.
 static void test_capsule_kinds(void)
 {
 	static const PowerKind KINDS[1] = { POWER_LASER };
@@ -510,6 +510,7 @@ static void test_capsule_kinds(void)
 		CHECK(count_events(&ev, EVENT_CAPSULE_CAUGHT) == 1);
 		CHECK(g.ball_count == 1);
 		CHECK(g.score == score);
+		CHECK(g.powers.laser_frames == LASER_FRAMES);
 	}
 
 	// Ignored: no event, no split.
@@ -656,6 +657,107 @@ static void test_unstoppable_charges(void)
 		CHECK(!g.balls[i].unstoppable);
 }
 
+static int active_shots(const Game* g)
+{
+	int n = 0;
+	for (int i = 0; i < MAX_SHOTS; i++)
+		if (g->powers.shots[i].active)
+			n++;
+	return n;
+}
+
+static void test_laser(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	start_and_launch(&g, &ev);
+	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
+
+	// Without Laser, A does nothing in Play.
+	step(&g, press_a(), &ev);
+	CHECK(active_shots(&g) == 0);
+
+	// A catch starts Laser; the catch frame does not count down.
+	put_capsule_on_paddle(&g, 0, POWER_LASER);
+	step(&g, no_input(), &ev);
+	CHECK(g.powers.laser_frames == LASER_FRAMES);
+
+	// An A press fires two shots from the paddle's ends.
+	g.balls[0].y = 150.0f;
+	step(&g, press_a(), &ev);
+	CHECK(active_shots(&g) == 2);
+	CHECK(g.powers.laser_frames == LASER_FRAMES - 1);
+	float dx = PADDLE_W / 2.0f - LASER_INSET;
+	CHECK(g.powers.shots[0].x == g.paddle.x - dx);
+	CHECK(g.powers.shots[1].x == g.paddle.x + dx);
+	CHECK(g.powers.shots[0].y < PADDLE_Y);
+
+	// At most 3 pairs; with fewer than 2 free slots a press does nothing.
+	g.balls[0].y = 150.0f;
+	step(&g, press_a(), &ev);
+	g.balls[0].y = 150.0f;
+	step(&g, press_a(), &ev);
+	CHECK(active_shots(&g) == MAX_SHOTS);
+	g.powers.shots[5].active = false;   // one free slot
+	g.balls[0].y = 150.0f;
+	step(&g, press_a(), &ev);
+	CHECK(active_shots(&g) == MAX_SHOTS - 1);
+	CHECK(!g.powers.shots[5].active);
+
+	// A catch during Laser sets it back to the full time.
+	g.powers.laser_frames = 100;
+	put_capsule_on_paddle(&g, 0, POWER_LASER);
+	g.balls[0].y = 150.0f;
+	step(&g, no_input(), &ev);
+	CHECK(g.powers.laser_frames == LASER_FRAMES);
+
+	// It counts only in Play: pausing freezes it.
+	step(&g, docked(), &ev);
+	CHECK(g.state == STATE_PAUSED);
+	for (int i = 0; i < 20; i++)
+		step(&g, docked(), &ev);
+	CHECK(g.powers.laser_frames == LASER_FRAMES);
+	step(&g, no_input(), &ev);
+	CHECK(g.state == STATE_PLAY);
+
+	// It ends on the exact frame: LASER_FRAMES Play frames after the catch.
+	// (Capsules dropped by the shots above are removed, so none is caught.)
+	for (int i = 0; i < LASER_FRAMES - 1; i++) {
+		g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
+		capsules_clear(&g);
+		step(&g, no_input(), &ev);
+	}
+	CHECK(g.powers.laser_frames == 1);
+	g.balls[0].y = 150.0f;
+	capsules_clear(&g);
+	step(&g, no_input(), &ev);
+	CHECK(g.powers.laser_frames == 0);
+
+	// After Laser, A fires nothing; shots in flight keep flying.
+	memset(g.powers.shots, 0, sizeof(g.powers.shots));
+	g.powers.shots[0] = (Shot){ true, 2.0f, 200.0f };   // left of the grid: hits nothing
+	g.balls[0].y = 150.0f;
+	step(&g, press_a(), &ev);
+	CHECK(active_shots(&g) == 1);
+	CHECK(g.powers.shots[0].y == 200.0f - SHOT_SPEED);
+
+	// A new serve clears Laser and every shot.
+	g.powers.laser_frames = 300;
+	g.balls[0].y = SCREEN_H + 10.0f;
+	g.balls[0].vy = 1.0f;
+	for (int i = 0; i < 200 && g.state != STATE_SERVE; i++)
+		step(&g, no_input(), &ev);
+	CHECK(g.state == STATE_SERVE);
+	CHECK(g.powers.laser_frames == 0);
+	CHECK(active_shots(&g) == 0);
+
+	// A in Serve launches and never fires, even with Laser.
+	g.powers.laser_frames = 300;
+	step(&g, press_a(), &ev);
+	CHECK(g.state == STATE_PLAY);
+	CHECK(active_shots(&g) == 0);
+}
+
 static void test_lives_with_multiball(void)
 {
 	Game g;
@@ -706,5 +808,6 @@ void test_game(void)
 	test_capsule_kinds();
 	test_fire_charges();
 	test_unstoppable_charges();
+	test_laser();
 	test_lives_with_multiball();
 }

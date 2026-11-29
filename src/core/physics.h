@@ -75,6 +75,15 @@ bool game_spawn_multiball(Game* game);
 // Bricks broken this way never explode in turn.
 void explode(Game* game, int row, int col, EventList* events);
 
+// Laser: move every shot up SHOT_SPEED. A shot whose top passes WALL_TOP is
+// gone. Otherwise the living brick under its top end, if any, breaks (with an
+// EVENT_BRICK_BROKEN) and the shot is gone. Shots pass through balls and capsules.
+void shots_step(Game* game, EventList* events);
+
+// Laser: fire a pair of shots from the paddle's ends into the first two free
+// slots. False (and nothing fired) if fewer than 2 slots are free.
+bool shots_fire(Game* game);
+
 // Move the falling capsules. Writes the kind of each capsule the paddle caught
 // this frame to caught[], in slot order, and returns how many. A capsule with
 // POWER_NONE is removed when it touches the paddle but not reported.

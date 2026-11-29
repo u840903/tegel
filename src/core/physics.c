@@ -267,6 +267,42 @@ static void collide_bricks(Game* game, Ball* ball, bool* flipped_x, bool* flippe
 	}
 }
 
+bool shots_fire(Game* game)
+{
+	int free_slots[2];
+	int n = 0;
+	for (int i = 0; i < MAX_SHOTS && n < 2; i++)
+		if (!game->powers.shots[i].active)
+			free_slots[n++] = i;
+	if (n < 2)
+		return false;
+	float y = PADDLE_Y - PADDLE_H / 2.0f - (float)CANNON_H - (float)SHOT_H / 2.0f;
+	float dx = PADDLE_W / 2.0f - LASER_INSET;
+	game->powers.shots[free_slots[0]] = (Shot){ true, game->paddle.x - dx, y };
+	game->powers.shots[free_slots[1]] = (Shot){ true, game->paddle.x + dx, y };
+	return true;
+}
+
+void shots_step(Game* game, EventList* events)
+{
+	for (int i = 0; i < MAX_SHOTS; i++) {
+		Shot* shot = &game->powers.shots[i];
+		if (!shot->active)
+			continue;
+		shot->y -= SHOT_SPEED;
+		float top = shot->y - (float)SHOT_H / 2.0f;
+		if (top < WALL_TOP) {
+			shot->active = false;
+			continue;
+		}
+		int row, col;
+		if (brick_at(shot->x, top, &row, &col) && game->bricks[row][col].alive) {
+			break_brick(game, row, col, events);
+			shot->active = false;
+		}
+	}
+}
+
 // Take one charge if any is waiting.
 static bool take_charge(int* charges)
 {

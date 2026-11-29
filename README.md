@@ -11,14 +11,15 @@ Turn the crank to move the paddle. Break the bricks. Catch a falling capsule and
 ## How to play
 
 - **Crank:** moves the paddle. The faster you turn, the further it goes.
-- **A:** starts a game and launches the ball.
+- **A:** starts a game and launches the ball. With Laser, A fires.
 - **Dock the crank:** pauses the game. Undock it to continue.
 - **Menu → Sensitivity:** how far the paddle moves per turn of the crank.
 - **Capsules:** a white brick drops a capsule. You see what it holds only when it falls:
   - **M (multiball):** every ball splits into three. With nine balls in play, it gives 100 points instead.
   - **F (Fireball):** the paddle catches fire and keeps a charge (up to 3; more charges, bigger flames). The next ball to bounce off the paddle burns until it comes back, and every brick it hits explodes with the bricks around it.
   - **U (Unstoppable):** the paddle keeps a charge (up to 3; chevrons rise at its ends). The next ball to bounce off the paddle smashes straight through the bricks without bouncing, until it comes back. Catching U puts out a burning paddle, and catching F replaces Unstoppable: the paddle holds one kind at a time.
-  - **L (Laser):** coming; for now catching it does nothing.
+  - **L (Laser):** for 10 seconds a small cannon sits at each end of the paddle, and each press of A fires two shots straight up. Each shot breaks the first brick it hits. At most 3 pairs fly at once. The cannons blink in the last second. Catching another L starts the 10 seconds again.
+- Losing a life clears every power-up: charges, Laser and shots in flight.
 - You lose a life only when the last ball is gone. The best score is saved on the Playdate.
 
 ## Build

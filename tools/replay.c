@@ -77,7 +77,11 @@ static void print_state(const Game* g, uint32_t frame)
 		printf("ball %d: x %.3f y %.3f vx %.4f vy %.4f%s%s\n", i, (double)g->balls[i].x,
 		       (double)g->balls[i].y, (double)g->balls[i].vx, (double)g->balls[i].vy,
 		       g->balls[i].fire ? " fire" : "", g->balls[i].unstoppable ? " unstoppable" : "");
-	printf("powers: fire charges %d, unstoppable charges %d\n", g->powers.fire_charges, g->powers.unstoppable_charges);
+	printf("powers: fire charges %d, unstoppable charges %d, laser frames %d\n", g->powers.fire_charges,
+	       g->powers.unstoppable_charges, g->powers.laser_frames);
+	for (int i = 0; i < MAX_SHOTS; i++)
+		if (g->powers.shots[i].active)
+			printf("shot %d: x %.1f y %.1f\n", i, (double)g->powers.shots[i].x, (double)g->powers.shots[i].y);
 	for (int i = 0; i < MAX_CAPSULES; i++)
 		if (g->capsules[i].active)
 			printf("capsule %d: %s at x %.1f y %.1f\n", i, power_name(g->capsules[i].power),
