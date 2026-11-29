@@ -18,7 +18,7 @@ Version 1 is a complete, small game:
 *   lives and score
 *   a high score that is kept after the Playdate is switched off
 
-The code is laid out so more levels and power-ups can be added later without rewriting it. Version 1 has no music or sound effects; the only sound is the announcer voice ([speech.md](speech.md)). The game is written in C against the Playdate C API.
+The code is laid out so more levels and power-ups can be added later without rewriting it. Version 1 has no music or sound effects; the only sound is the announcer voice ([speech.md](speech.md)). (Music was added later, on branch `music`; see [music.md](music.md).) The game is written in C against the Playdate C API.
 
 ## The Problem
 

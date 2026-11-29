@@ -14,6 +14,8 @@ Turn the crank to move the paddle. Break the bricks. Catch a falling capsule and
 - **A:** starts a game and launches the ball. With Laser, A fires.
 - **Dock the crank:** pauses the game. Undock it to continue.
 - **Menu → Sensitivity:** how far the paddle moves per turn of the crank.
+- **Sound effects:** a blip when the ball hits the paddle, a ping for each broken brick (higher rows ring higher) and a noise burst for explosions.
+- **Menu → Music:** music on or off. Each level has its own song, and the music changes with the game: calm while the ball waits on the paddle, fuller when the ball is fast or there are three or more balls, sparse for the last few bricks. Changes wait for the next bar.
 - **Capsules:** a white brick drops a capsule. You see what it holds only when it falls:
   - **M (multiball):** every ball splits into three. With nine balls in play, it gives 100 points instead.
   - **F (Fireball):** the paddle catches fire and keeps a charge (up to 3; more charges, bigger flames). The next ball to bounce off the paddle burns until it comes back, and every brick it hits explodes with the bricks around it.

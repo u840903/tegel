@@ -1,11 +1,19 @@
 #include "platform/menu.h"
 
 #include "platform/debug.h"
+#include "platform/music.h"
 #include "platform/pd.h"
 #include "platform/voicetest.h"
 
 static Settings* target = NULL;
 static PDMenuItem* sensitivity_item = NULL;
+static PDMenuItem* music_item = NULL;
+
+static void on_music(void* userdata)
+{
+	(void)userdata;
+	music_set_enabled(pd->system->getMenuItemValue(music_item) != 0);
+}
 
 static const char* SENSITIVITY_OPTIONS[] = { "Low", "Mid", "High" };
 
@@ -46,6 +54,8 @@ void menu_init(Settings* settings)
 	                                                  on_sensitivity, NULL);
 	pd->system->setMenuItemValue(sensitivity_item, SENS_DEFAULT_INDEX);
 	settings->sensitivity = SENS_DEFAULT_INDEX;
+
+	music_item = pd->system->addCheckmarkMenuItem("Music", 1, on_music, NULL);
 
 #ifdef TEGEL_DEBUG
 	debug_item = pd->system->addOptionsMenuItem("Debug", DEBUG_OPTIONS, DEBUG_OPTION_COUNT, on_debug, NULL);

@@ -6,9 +6,11 @@
 #include "platform/fx.h"
 #include "platform/input.h"
 #include "platform/menu.h"
+#include "platform/music.h"
 #include "platform/pd.h"
 #include "platform/render.h"
 #include "platform/save.h"
+#include "platform/sfx.h"
 #include "platform/speech.h"
 #include "platform/voicetest.h"
 
@@ -53,6 +55,8 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 		render_init(font);
 		fx_init();
 		speech_init();
+		music_init();
+		sfx_init();
 		debug_init(font);
 		voicetest_init(debug_small_font(), font);
 		menu_init(&menu_settings);
@@ -108,6 +112,7 @@ static int update(void* userdata)
 	// The Voice test screen (debug builds) replaces the game; the game stays as it was.
 	if (voicetest_active()) {
 		static const GameInput NO_INPUT;
+		music_silence();   // the voice is tuned by ear; music would cover it
 		voicetest_frame();
 		debug_frame_end(&game, &NO_INPUT);
 		return 1;
@@ -124,6 +129,8 @@ static int update(void* userdata)
 
 	fx_frame(&game, &events);
 	speech_frame(&game, &events);
+	music_frame(&game);
+	sfx_frame(&events);
 	render_sync(&game);
 #ifdef TEGEL_DEBUG
 	pd->system->drawFPS(380, 0);   // debug builds only
