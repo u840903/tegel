@@ -697,11 +697,12 @@ static void overlay_line(const char* text, int y)
 	pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, y, y + CLEAR_TEXT_H });
 }
 
-// YOU WIN: the banner in the middle of the playfield, where LEVEL CLEAR's is
-// (the author's choice), then below it the lives bonus, the score counting up,
-// NEW HIGH SCORE (blinking) and PRESS A. The fireworks are particles (fx.c).
-enum { WIN_BANNER_Y = BANNER_Y, WIN_LINE1_Y = BANNER_Y + BANNER_H + 10, WIN_LINE2_Y = WIN_LINE1_Y + 18,
-       WIN_LINE3_Y = WIN_LINE2_Y + 20, WIN_PRESS_Y = WIN_LINE3_Y + 20 };
+// YOU WIN (the author's choices): the banner in the middle of the playfield,
+// where LEVEL CLEAR's is, with the lives bonus and the score counting up above
+// it, and NEW HIGH SCORE (blinking) and PRESS A below it, evenly around it.
+// The fireworks are particles (fx.c).
+enum { WIN_BANNER_Y = BANNER_Y, WIN_LINE2_Y = BANNER_Y - 26, WIN_LINE1_Y = WIN_LINE2_Y - 20,
+       WIN_LINE3_Y = BANNER_Y + BANNER_H + 12, WIN_PRESS_Y = WIN_LINE3_Y + 30 };
 
 static void draw_you_win(const Game* game)
 {
