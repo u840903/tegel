@@ -1,0 +1,17 @@
+Stress, frames 3000, dropped (>25 ms) 102, longest frame us 32000
+part: average us, longest us
+core (input, game_step): 1464, 4146
+fx_frame: 981, 3650
+audio (speech, music, sfx): 199, 2498
+sync (camera, paddle, bricks, bar): 1763, 13914
+sprites (updateAndDrawSprites): 3545, 5573
+overlay (balls, capsules, particles...): 9638, 15703
+end (debug): 324, 3273
+WHOLE UPDATE: 17918, 27961
+update time per frame:
+<10 ms: 0
+10-15 ms: 255
+15-18 ms: 1315
+18-20 ms: 978
+20-25 ms: 443
+>=25 ms: 9

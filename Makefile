@@ -43,6 +43,13 @@ UDEFS += -DTEGEL_DEBUG=1
 override OBJDIR = build-debug
 endif
 
+# Bench build: a debug build that runs Stress by itself and writes frame
+# timings to bench.txt (src/platform/bench.c). Run it with `make bench`.
+ifeq ($(BENCH),1)
+UDEFS += -DTEGEL_BENCH=1
+override OBJDIR = build-bench
+endif
+
 # The git commit goes into debug builds (recordings) and replay through a
 # generated header. It is rewritten only when the text changes, so it doesn't
 # force rebuilds. "+" marks uncommitted changes under src/.
@@ -60,6 +67,9 @@ CLANGFLAGS += $(WARN)
 ifeq ($(DEBUG),1)
 CLANGFLAGS += -DTEGEL_DEBUG=1
 endif
+ifeq ($(BENCH),1)
+CLANGFLAGS += -DTEGEL_BENCH=1
+endif
 
 # common.mk rebuilds the Simulator library only when a .c file changes.
 # Also rebuild it when a header or this Makefile changes.
@@ -75,7 +85,7 @@ HOST_FLAGS = -std=c11 $(WARN) -fsanitize=address,undefined -g -Isrc
 TEST_SRC  = $(wildcard src/core/*.c src/levels/*.c src/speech/*.c tests/*.c)
 CORE_SRC  = $(wildcard src/core/*.c src/levels/*.c)
 
-.PHONY: test replay levelbot install sim fetch-rec speech-wav
+.PHONY: bench test replay levelbot install sim fetch-rec speech-wav
 
 test:
 	@if [ -d src/core ] && grep -rnE '\b(malloc|calloc|realloc|free|sinf|cosf|atan2f)[[:space:]]*\(' src/core; then \
@@ -102,6 +112,16 @@ speech-wav:
 levelbot:
 	$(HOST_CC) -std=c11 $(WARN) -O2 -Isrc $(CORE_SRC) tools/levelbot.c -o tools/levelbot -lm
 	./tools/levelbot
+
+# Measure frame times on a USB-connected Playdate: build the bench version,
+# install it, let it run Stress for a minute, copy bench.txt back and print it,
+# then put the normal debug build back.
+bench:
+	$(MAKE) DEBUG=1 BENCH=1
+	./tools/install.sh $(PRODUCT)
+	./tools/bench.sh
+	$(MAKE) DEBUG=1
+	./tools/install.sh $(PRODUCT)
 
 # Copy the built game to a USB-connected Playdate and start it.
 install: all

@@ -1,0 +1,24 @@
+Stress, frames 3000, dropped (>25 ms) 4, longest frame us 27000
+part: average us, longest us
+core (input, game_step): 1388, 4046
+fx_frame: 909, 3632
+audio (speech, music, sfx): 200, 2770
+sync: paddle, brick layer: 863, 4580
+sync: score bar, camera: 120, 2847
+sprites (updateAndDrawSprites): 3913, 6054
+overlay: banner: 186, 3494
+overlay: cannons, charges: 445, 3286
+overlay: shots: 263, 3123
+overlay: capsules: 314, 3353
+overlay: balls, trails: 493, 3523
+overlay: particles, rest: 515, 3539
+end (debug): 247, 3181
+WHOLE UPDATE: 9863, 14939
+inside sprites: score bar drawing: average us 1416, longest 4322, in frames 3000
+update time per frame:
+<10 ms: 1580
+10-15 ms: 1420
+15-18 ms: 0
+18-20 ms: 0
+20-25 ms: 0
+>=25 ms: 0

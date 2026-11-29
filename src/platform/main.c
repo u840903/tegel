@@ -3,6 +3,7 @@
 
 #include "core/game.h"
 #include "platform/debug.h"
+#include "platform/bench.h"
 #include "platform/fx.h"
 #include "platform/input.h"
 #include "platform/menu.h"
@@ -60,6 +61,7 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 		debug_init(font);
 		voicetest_init(debug_small_font(), font);
 		menu_init(&menu_settings);
+		bench_init(&menu_settings);
 		game_init(&game, 0, &menu_settings, save_read());
 
 		pd->system->setUpdateCallback(update, NULL);
@@ -120,6 +122,7 @@ static int update(void* userdata)
 
 	GameInput input;
 	input_read(&input);
+	bench_input(&game, &input);
 
 	game_set_menu_settings(&game, &menu_settings);
 	debug_before_step(&game, &input, &menu_settings);
@@ -127,16 +130,21 @@ static int update(void* userdata)
 	debug_after_step(&game, &events);
 	save_on_game_end(&game, &events);
 
+	bench_mark(BENCH_CORE);
 	fx_frame(&game, &events);
+	bench_mark(BENCH_FX);
 	speech_frame(&game, &events);
 	music_frame(&game);
 	sfx_frame(&events);
 	sfx_screens(&game);
+	bench_mark(BENCH_AUDIO);
 	render_sync(&game);
 #ifdef TEGEL_DEBUG
 	pd->system->drawFPS(380, 0);   // debug builds only
 #endif
 	debug_frame_end(&game, &input);
+	bench_mark(BENCH_END);
+	bench_frame_end(&game);
 
 	return 1;
 }

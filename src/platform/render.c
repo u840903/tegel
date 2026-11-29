@@ -6,6 +6,8 @@
 #include "core/physics.h"
 #include "levels/level_list.h"
 #include "platform/art.h"
+#include "platform/bench.h"
+#include "platform/blit.h"
 #include "platform/fx.h"
 #include "platform/pd.h"
 #include "platform/text.h"
@@ -23,6 +25,18 @@ static LCDSprite* paddle_sprite;
 // Balls are drawn straight onto the frame after the sprites (see draw_balls).
 // Ball looks, indexed by fire | unstoppable << 1. Without art all four are the plain ball.
 static LCDBitmap* ball_bitmaps[4];
+// The small moving things as blitter images (blit.h): balls, capsules, shots,
+// cannons. drawBitmap costs 50-100 us a call on the device; these cost a few.
+static Blit ball_blits[4];
+static Blit capsule_blits[POWER_KIND_COUNT];
+static Blit shot_blit;
+static Blit cannon_blit;
+// Brick cells as packed bytes for the brick layer (24x10: 3 bytes x 10 rows;
+// the cells are byte-aligned). bricks_blit: all loaded, else the old path.
+enum { CELL_BYTES = (int)BRICK_W / 8, CELL_ROWS = (int)BRICK_H };
+static uint8_t cell_brick[CELL_BYTES * CELL_ROWS], cell_capsule[CELL_BYTES * CELL_ROWS];
+static uint8_t cell_flash[CELL_BYTES * CELL_ROWS], cell_empty[CELL_BYTES * CELL_ROWS];
+static bool bricks_blit;
 // Flames on the paddle while fire charges wait: (charges - 1) * 3 + animation
 // frame. NULL = no flames (the art is missing).
 static LCDBitmapTable* paddle_fire_table;
@@ -49,6 +63,14 @@ static LCDBitmap* brick_layer;
 // PowerKind (POWER_NONE is never drawn).
 static LCDBitmap* capsule_bitmaps[POWER_KIND_COUNT];
 static LCDSprite* scorebar_sprite;
+// The score bar drawn straight into the frame (blit.h) instead of by its sprite:
+// it changes almost every frame (the score), and the sprite's text drawing
+// cost about 1.4 ms a frame on the device. It only shows digits and shapes.
+static bool bar_direct;      // the digits loaded: the sprite stays hidden
+static bool bar_dirty = true;
+static Blit digit_blits[10];
+static int digit_w, digit_step;
+static Blit life_blit, dot_blit, slash_blit, colon_blit;
 static LCDSprite* screen_sprite;
 
 static LCDBitmap* brick_bitmap;
@@ -253,6 +275,7 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 	int x = (int)bounds.x;
 	int y = (int)bounds.y;
 	char buf[13];
+	bench_timer_start(BENCH_T_SCOREBAR);
 
 	if (scorebar_bitmap != NULL)
 		pd->graphics->drawBitmap(scorebar_bitmap, x, y, kBitmapUnflipped);
@@ -283,6 +306,7 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 
 	if (scorebar_bitmap == NULL)
 		pd->graphics->fillRect(x, y + (int)SCOREBAR_H - 1, (int)SCREEN_W, 1, kColorWhite);
+	bench_timer_stop(BENCH_T_SCOREBAR);
 }
 
 // ---- state screens ----------------------------------------------------------
@@ -523,12 +547,52 @@ void render_init(LCDFont* game_font)
 		capsule_bitmaps[k] = capsule_table != NULL ? pd->graphics->getTableBitmap(capsule_table, k - 1)
 		                                           : placeholder;
 
+	// The blitter's copies of the small images.
+	for (int k = 0; k < 4; k++)
+		blit_from_bitmap(ball_bitmaps[k], &ball_blits[k]);
+	for (int k = POWER_MULTIBALL; k < POWER_KIND_COUNT; k++)
+		blit_from_bitmap(capsule_bitmaps[k], &capsule_blits[k]);
+	shot_blit = blit_rect(SHOT_W, SHOT_H);
+	cannon_blit = blit_rect(5, CANNON_H);   // a two-row base and a one-pixel barrel
+	for (int r = 0; r < CANNON_H - 2; r++)
+		cannon_blit.data[r] = cannon_blit.mask[r] = (uint16_t)(1u << (15 - 2));
+	bricks_blit = blit_bitmap_bytes(brick_bitmap, cell_brick, (int)sizeof(cell_brick)) &&
+	              blit_bitmap_bytes(capsule_brick_bitmap, cell_capsule, (int)sizeof(cell_capsule)) &&
+	              blit_bitmap_bytes(flash_brick_bitmap, cell_flash, (int)sizeof(cell_flash));
+
 	title_bitmap = art_load("images/title");
 	gameover_bitmap = art_load("images/gameover");
 	scorebar_bitmap = art_load("images/scorebar");
 	crank_prompt_table = art_load_table("images/crank-prompt", CRANK_FRAMES);
 
 	scorebar_sprite = make_draw_sprite(SCREEN_W, SCOREBAR_H, draw_scorebar, Z_SCOREBAR);
+	bar_direct = true;
+	for (int d = 0; d < 10 && bar_direct; d++) {
+		LCDBitmap* glyph = NULL;
+		int advance = 0;
+		pd->graphics->getFontGlyph(font, (uint32_t)('0' + d), &glyph, &advance);
+		bar_direct = blit_from_glyph(glyph, &digit_blits[d]);
+	}
+	digit_w = text_width("0");
+	digit_step = text_width("00") - digit_w;
+	if (bar_direct && digit_w > 0) {
+		life_blit = blit_rect(LIFE_SIZE, LIFE_SIZE);
+		dot_blit = blit_rect(DOT_SIZE, DOT_SIZE);
+		colon_blit = blit_rect(COLON_DOT, COLON_DOT);
+		// The slash: a line from the bottom left to the top right, like drawLine's.
+		int font_h = pd->graphics->getFontHeight(font);
+		int sh = font_h - 1, sw = SLASH_W - 3;
+		slash_blit = (Blit){ 0 };
+		slash_blit.w = (uint8_t)(sw + 1);
+		slash_blit.h = (uint8_t)sh;
+		for (int r = 0; r < sh; r++) {
+			int x = ((sh - 1 - r) * sw * 2 + (sh - 1)) / (2 * (sh - 1));
+			slash_blit.data[r] = slash_blit.mask[r] = (uint16_t)(1u << (15 - x));
+		}
+		pd->sprite->setVisible(scorebar_sprite, 0);
+	} else {
+		bar_direct = false;
+	}
 	screen_sprite = make_draw_sprite(SCREEN_W, SCREEN_H, draw_screen, Z_SCREEN);
 }
 
@@ -546,17 +610,27 @@ static void sync_bricks(const Game* game)
 			if (image == last_brick_image[row][col])
 				continue;
 
+			int x = (int)BRICK_SIDE + col * (int)BRICK_W;
+			int y = (int)BRICK_TOP + row * (int)BRICK_H;
+			if (bricks_blit) {
+				// Byte-aligned cells: copy the cell's bytes straight into the layer.
+				const uint8_t* src = image == NULL ? cell_empty
+				                   : image == flash_brick_bitmap ? cell_flash
+				                   : image == capsule_brick_bitmap ? cell_capsule : cell_brick;
+				blit_bytes_to_bitmap(brick_layer, x / 8, y, src, CELL_BYTES, CELL_ROWS);
+				dirty_add((LCDRect){ x, x + (int)BRICK_W, y, y + (int)BRICK_H });
+				last_brick_image[row][col] = image;
+				continue;
+			}
 			if (!drawing) {
 				pd->graphics->pushContext(brick_layer);
 				drawing = true;
 			}
-			int x = (int)BRICK_SIDE + col * (int)BRICK_W;
-			int y = (int)BRICK_TOP + row * (int)BRICK_H;
 			pd->graphics->fillRect(x, y, (int)BRICK_W, (int)BRICK_H, kColorBlack);
 			if (image != NULL)
 				pd->graphics->drawBitmap(image, x, y, kBitmapUnflipped);
 			LCDRect dirty = { x, x + (int)BRICK_W, y, y + (int)BRICK_H };
-			pd->sprite->addDirtyRect(dirty);
+			dirty_add(dirty);
 			last_brick_image[row][col] = image;
 		}
 	}
@@ -617,7 +691,7 @@ static void draw_paddle_charges(const Game* game)
 		pd->graphics->drawBitmap(pd->graphics->getTableBitmap(paddle_unstoppable_table, frame), x, y, kBitmapUnflipped);
 		pd->graphics->setDrawMode(kDrawModeCopy);
 	}
-	pd->sprite->addDirtyRect((LCDRect){ x, x + FIRE_W, y, y + FIRE_H });
+	dirty_add((LCDRect){ x, x + FIRE_W, y, y + FIRE_H });
 }
 
 // Laser: a small cannon at each of the paddle's cannon spots (2, 4 or 6) while
@@ -637,10 +711,8 @@ static void draw_cannons(const Game* game)
 	for (int i = 0; i < n; i++) {
 		int barrel_x = (int)xs[i];
 		int x = barrel_x - CANNON_W / 2;
-		// A two-row base and a one-pixel barrel.
-		pd->graphics->fillRect(x, top + CANNON_H - 2, CANNON_W, 2, kColorWhite);
-		pd->graphics->fillRect(barrel_x, top, BARREL_W, CANNON_H - 2, kColorWhite);
-		pd->sprite->addDirtyRect((LCDRect){ x, x + CANNON_W, top, top + CANNON_H });
+		blit_draw(&cannon_blit, x, top);   // a two-row base and a one-pixel barrel
+		dirty_add((LCDRect){ x, x + CANNON_W, top, top + CANNON_H });
 	}
 }
 
@@ -653,8 +725,8 @@ static void draw_shots(const Game* game)
 			continue;
 		int x = (int)shot->x;
 		int y = (int)(shot->y - (float)SHOT_H / 2.0f);
-		pd->graphics->fillRect(x, y, SHOT_W, SHOT_H, kColorWhite);
-		pd->sprite->addDirtyRect((LCDRect){ x, x + SHOT_W, y, y + SHOT_H });
+		blit_draw(&shot_blit, x, y);
+		dirty_add((LCDRect){ x, x + SHOT_W, y, y + SHOT_H });
 	}
 }
 
@@ -667,7 +739,7 @@ static void draw_banner(void)
 	int frame = elapsed * BANNER_ANIM_FRAMES / FX_BANNER_FRAMES;
 	LCDBitmap* image = pd->graphics->getTableBitmap(banner_table, (kind - 1) * BANNER_ANIM_FRAMES + frame);
 	pd->graphics->drawBitmap(image, 0, BANNER_Y, kBitmapUnflipped);
-	pd->sprite->addDirtyRect((LCDRect){ 0, BANNER_W, BANNER_Y, BANNER_Y + BANNER_H });
+	dirty_add((LCDRect){ 0, BANNER_W, BANNER_Y, BANNER_Y + BANNER_H });
 }
 
 // LEVEL CLEAR: the banner (reveal, held while the tally counts, a shine when
@@ -688,14 +760,14 @@ static void draw_lasting_banner(LCDBitmapTable* table, const char* fallback, int
 	} else {
 		draw_text_centered(fallback, (int)SCREEN_W / 2, y + 8);
 	}
-	pd->sprite->addDirtyRect((LCDRect){ 0, BANNER_W, y, y + BANNER_H });
+	dirty_add((LCDRect){ 0, BANNER_W, y, y + BANNER_H });
 }
 
 // A centred line of text in the overlay, with its own dirty rect.
 static void overlay_line(const char* text, int y)
 {
 	draw_text_centered(text, (int)SCREEN_W / 2, y);
-	pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, y, y + CLEAR_TEXT_H });
+	dirty_add((LCDRect){ 0, (int)SCREEN_W, y, y + CLEAR_TEXT_H });
 }
 
 // YOU WIN (the author's choices): the banner in the middle of the playfield,
@@ -723,13 +795,13 @@ static void draw_you_win(const Game* game)
 	if (t >= landed && game->new_high_score && (t / 10) % 2 == 0)
 		overlay_line("NEW HIGH SCORE", WIN_LINE3_Y);
 	else if (t >= landed && game->new_high_score)
-		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, WIN_LINE3_Y, WIN_LINE3_Y + CLEAR_TEXT_H });
+		dirty_add((LCDRect){ 0, (int)SCREEN_W, WIN_LINE3_Y, WIN_LINE3_Y + CLEAR_TEXT_H });
 	if (t >= WIN_PRESS_A_FRAMES && (t / 25) % 2 == 0) {
 		draw_press_a((int)SCREEN_W / 2, WIN_PRESS_Y, "");
-		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, WIN_PRESS_Y - 2, WIN_PRESS_Y + CLEAR_TEXT_H });
+		dirty_add((LCDRect){ 0, (int)SCREEN_W, WIN_PRESS_Y - 2, WIN_PRESS_Y + CLEAR_TEXT_H });
 	}
 	else if (t >= WIN_PRESS_A_FRAMES)
-		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, WIN_PRESS_Y, WIN_PRESS_Y + CLEAR_TEXT_H });
+		dirty_add((LCDRect){ 0, (int)SCREEN_W, WIN_PRESS_Y, WIN_PRESS_Y + CLEAR_TEXT_H });
 }
 
 static void draw_level_clear(const Game* game)
@@ -740,7 +812,7 @@ static void draw_level_clear(const Game* game)
 	if (fx_finale_ring(&rx, &ry, &rr, &width)) {
 		int r = (int)rr;
 		pd->graphics->drawEllipse((int)rx - r, (int)ry - r, 2 * r, 2 * r, width, 0.0f, 360.0f, kColorWhite);
-		pd->sprite->addDirtyRect((LCDRect){ (int)rx - r - 1, (int)rx + r + 1, (int)ry - r - 1, (int)ry + r + 1 });
+		dirty_add((LCDRect){ (int)rx - r - 1, (int)rx + r + 1, (int)ry - r - 1, (int)ry + r + 1 });
 	}
 	int t = game_clear_time(game);
 	draw_lasting_banner(level_clear_table, "LEVEL CLEAR", t, CLEAR_TALLY_START + CLEAR_TALLY_FRAMES, BANNER_Y);
@@ -749,7 +821,7 @@ static void draw_level_clear(const Game* game)
 		char line[32] = "TIME BONUS ";
 		text_append_int(line, (int)sizeof(line), tally_shown(game));
 		draw_text_centered(line, (int)SCREEN_W / 2, CLEAR_TEXT_Y);
-		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, CLEAR_TEXT_Y, CLEAR_TEXT_Y + CLEAR_TEXT_H });
+		dirty_add((LCDRect){ 0, (int)SCREEN_W, CLEAR_TEXT_Y, CLEAR_TEXT_Y + CLEAR_TEXT_H });
 	}
 }
 
@@ -870,7 +942,7 @@ static void draw_camera(const Game* game)
 	}
 	pd->graphics->clearClipRect();
 	// The sprites are hidden: repaint the whole playfield (black) next frame.
-	pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, (int)WALL_TOP, (int)SCREEN_H });
+	dirty_add((LCDRect){ 0, (int)SCREEN_W, (int)WALL_TOP, (int)SCREEN_H });
 }
 
 // Switch camera mode on or off: the brick layer and paddle sprites are hidden
@@ -886,7 +958,7 @@ static void camera_sync(const Game* game)
 		}
 	} else if (cam_on) {
 		pd->sprite->setVisible(brick_layer_sprite, 1);
-		pd->sprite->addDirtyRect((LCDRect){ 0, (int)SCREEN_W, 0, (int)SCREEN_H });
+		dirty_add((LCDRect){ 0, (int)SCREEN_W, 0, (int)SCREEN_H });
 		cam_on = false;
 	}
 
@@ -920,12 +992,12 @@ static void draw_title(const Game* game)
 		}
 		pd->graphics->drawBitmap(pd->graphics->getTableBitmap(tegel_table, frame), TITLE_CX - TITLE_W / 2,
 		                         TITLE_BANNER_Y, kBitmapUnflipped);
-		pd->sprite->addDirtyRect((LCDRect){ TITLE_CX - TITLE_W / 2, TITLE_CX + TITLE_W / 2, TITLE_BANNER_Y,
+		dirty_add((LCDRect){ TITLE_CX - TITLE_W / 2, TITLE_CX + TITLE_W / 2, TITLE_BANNER_Y,
 		                                    TITLE_BANNER_Y + BANNER_H });
 	}
 	if (t % TITLE_BLINK_FRAMES < TITLE_BLINK_FRAMES * 2 / 3)
 		draw_press_a(TITLE_CX, TITLE_PRESS_Y, "TO START");
-	pd->sprite->addDirtyRect((LCDRect){ 0, TITLE_W, TITLE_PRESS_Y - 2, TITLE_PRESS_Y + CLEAR_TEXT_H });
+	dirty_add((LCDRect){ 0, TITLE_W, TITLE_PRESS_Y - 2, TITLE_PRESS_Y + CLEAR_TEXT_H });
 	fx_draw_particles();
 }
 
@@ -951,9 +1023,12 @@ static void render_overlay(const Game* game)
 	}
 
 	draw_banner();
+	bench_mark(BENCH_OV_BANNER);
 	draw_cannons(game);
 	draw_paddle_charges(game);
+	bench_mark(BENCH_OV_PADDLE);
 	draw_shots(game);
+	bench_mark(BENCH_OV_SHOTS);
 
 	for (int i = 0; i < MAX_CAPSULES; i++) {
 		const Capsule* c = &game->capsules[i];
@@ -961,10 +1036,11 @@ static void render_overlay(const Game* game)
 			continue;
 		int x = (int)(c->x - CAPSULE_W / 2.0f);
 		int y = (int)(c->y - CAPSULE_H / 2.0f);
-		pd->graphics->drawBitmap(capsule_bitmaps[c->power], x, y, kBitmapUnflipped);
+		blit_draw(&capsule_blits[c->power], x, y);
 		LCDRect dirty = { x, x + (int)CAPSULE_W, y, y + (int)CAPSULE_H };
-		pd->sprite->addDirtyRect(dirty);
+		dirty_add(dirty);
 	}
+	bench_mark(BENCH_OV_CAPSULES);
 
 	int size = (int)(BALL_R * 2.0f) + 1;
 	for (int i = 0; i < game->ball_count; i++) {
@@ -972,11 +1048,82 @@ static void render_overlay(const Game* game)
 		int y = (int)game->balls[i].y - (int)BALL_R;
 		LCDRect area = fx_draw_trail(i, (LCDRect){ x, x + size, y, y + size });
 		const Ball* b = &game->balls[i];
-		pd->graphics->drawBitmap(ball_bitmaps[(b->fire ? 1 : 0) | (b->unstoppable ? 2 : 0)], x, y, kBitmapUnflipped);
-		pd->sprite->addDirtyRect(area);
+		blit_draw(&ball_blits[(b->fire ? 1 : 0) | (b->unstoppable ? 2 : 0)], x, y);
+		dirty_add(area);
 	}
+	bench_mark(BENCH_OV_BALLS);
 
 	fx_draw_particles();
+}
+
+// ---- the score bar, drawn directly ---------------------------------------
+
+static int bar_width(const char* digits)
+{
+	int n = (int)strlen(digits);
+	return n > 0 ? digit_w + (n - 1) * digit_step : 0;
+}
+
+static void bar_text(const char* digits, int x, int y)
+{
+	for (const char* c = digits; *c != '\0'; c++, x += digit_step)
+		if (*c >= '0' && *c <= '9')
+			blit_draw(&digit_blits[*c - '0'], x, y);
+}
+
+// The same layout as draw_scorebar: score at the left edge, lives in the
+// middle, "n/m · M:SS" at the right edge.
+static void draw_scorebar_direct(void)
+{
+	char buf[13], buf2[13];
+	blit_rows_from_bitmap(scorebar_bitmap, (int)SCOREBAR_H);
+	int font_h = pd->graphics->getFontHeight(font);
+	int ty = ((int)SCOREBAR_H - 1 - font_h) / 2;
+	bar_text(text_int(shown_score, buf), BAR_MARGIN, ty);
+
+	int lives = shown_lives;
+	if (lives < 0) lives = 0;
+	if (lives > MAX_LIFE_SQUARES) lives = MAX_LIFE_SQUARES;
+	int lx = (int)SCREEN_W / 2 - (lives * LIFE_STEP - (LIFE_STEP - LIFE_SIZE)) / 2;
+	int ly = ty + (font_h - LIFE_SIZE) / 2;
+	for (int i = 0; i < lives; i++)
+		blit_draw(&life_blit, lx + i * LIFE_STEP, ly);
+
+	if (shown_seconds >= 0 && shown_level >= 0) {
+		const char* level = text_int(shown_level + 1, buf);
+		char count[13];
+		strcpy(count, text_int(LEVEL_COUNT, buf2));
+		char minutes[13];
+		strcpy(minutes, text_int(shown_seconds / 60, buf2));
+		char seconds[3] = { (char)('0' + shown_seconds % 60 / 10), (char)('0' + shown_seconds % 10), '\0' };
+		int lw = bar_width(level) + 1 + SLASH_W + bar_width(count);
+		int cw = bar_width(minutes) + COLON_W + bar_width(seconds);
+		int rx = (int)SCREEN_W - BAR_MARGIN - cw - DOT_GAP - DOT_SIZE - DOT_GAP - lw;
+		bar_text(level, rx, ty);
+		rx += bar_width(level) + 1;
+		blit_draw(&slash_blit, rx, ty);
+		bar_text(count, rx + SLASH_W, ty);
+		rx += SLASH_W + bar_width(count) + DOT_GAP;
+		blit_draw(&dot_blit, rx, ty + (font_h - 1) / 2 - DOT_SIZE / 2);
+		rx += DOT_SIZE + DOT_GAP;
+		bar_text(minutes, rx, ty);
+		rx += bar_width(minutes);
+		int dx = rx + (COLON_W - COLON_DOT) / 2;
+		blit_draw(&colon_blit, dx, ty + font_h / 2 - COLON_DOT - 1);
+		blit_draw(&colon_blit, dx, ty + font_h - COLON_DOT - 1);
+		bar_text(seconds, rx + COLON_W, ty);
+	}
+	if (scorebar_bitmap == NULL) {
+		Blit line = blit_rect(16, 1);
+		for (int x = 0; x < (int)SCREEN_W; x += 16)
+			blit_draw(&line, x, (int)SCOREBAR_H - 1);
+	}
+}
+
+// Full-screen art (the title, GameOver with art) covers the score bar.
+static bool bar_covered(const Game* game)
+{
+	return game->state == STATE_TITLE || (game->state == STATE_GAME_OVER && gameover_bitmap != NULL);
 }
 
 void render_sync(const Game* game)
@@ -984,6 +1131,7 @@ void render_sync(const Game* game)
 	sync_paddle(game);
 
 	sync_bricks(game);
+	bench_mark(BENCH_SYNC_BRICKS);
 
 	// Whole seconds, rounded down like the time bonus: 0:00 means no bonus.
 	int seconds = game->time_frames / FRAMES_PER_SECOND;
@@ -997,7 +1145,9 @@ void render_sync(const Game* game)
 		shown_high = game->high_score;
 		shown_seconds = seconds;
 		shown_time_bonus = game->time_bonus;
-		pd->sprite->markDirty(scorebar_sprite);
+		if (!bar_direct)
+			pd->sprite->markDirty(scorebar_sprite);
+		bar_dirty = true;
 		if (state_has_screen(game->state))
 			pd->sprite->markDirty(screen_sprite);
 	}
@@ -1008,6 +1158,7 @@ void render_sync(const Game* game)
 		screen_initialised = true;
 		pd->sprite->setVisible(screen_sprite, state_has_screen(game->state) ? 1 : 0);
 		pd->sprite->markDirty(screen_sprite);
+		bar_dirty = true;
 	}
 
 	// Turn the crank prompt while paused; redraw only the crank's square.
@@ -1015,7 +1166,7 @@ void render_sync(const Game* game)
 		if (++crank_ticks >= CRANK_FRAME_TICKS) {
 			crank_ticks = 0;
 			crank_frame = (crank_frame + 1) % CRANK_FRAMES;
-			pd->sprite->addDirtyRect(crank_rect());
+			dirty_add(crank_rect());
 		}
 	} else {
 		crank_ticks = 0;
@@ -1023,6 +1174,19 @@ void render_sync(const Game* game)
 	}
 
 	camera_sync(game);
+	bench_mark(BENCH_SYNC);
+	dirty_flush();   // last frame's overlay areas and this frame's brick cells, as bands
 	pd->sprite->updateAndDrawSprites();
+	bench_mark(BENCH_SPRITES);
+	blit_begin();
+	// The score bar: redrawn when it changed or the sprites repainted its rows.
+	if (bar_direct && !bar_covered(game) && (bar_dirty || dirty_flushed_above((int)SCOREBAR_H))) {
+		bench_timer_start(BENCH_T_SCOREBAR);
+		draw_scorebar_direct();
+		bench_timer_stop(BENCH_T_SCOREBAR);
+		bar_dirty = false;
+	}
 	render_overlay(game);
+	blit_end();
+	bench_mark(BENCH_OVERLAY);
 }

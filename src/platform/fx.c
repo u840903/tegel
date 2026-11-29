@@ -1,5 +1,7 @@
 #include "platform/fx.h"
 
+#include "platform/blit.h"
+
 #include "core/physics.h"
 #include "platform/art.h"
 #include "platform/pd.h"
@@ -67,6 +69,11 @@ static float trail_y[MAX_BALLS][TRAIL_HISTORY];
 static int trail_count[MAX_BALLS];
 static const int TRAIL_SIZES[FX_TRAIL_LEN] = { 5, 4, 3 };   // older positions are smaller
 static LCDBitmap* trail_dots[FX_TRAIL_LEN];
+// The same images for the blitter (blit.h): far cheaper per draw on the device.
+static Blit trail_blits[FX_TRAIL_LEN];
+static Blit chip_blits[PARTICLE_FRAMES];
+static bool chips_blit;   // the particle art loaded into chip_blits
+static Blit square_blits[4];   // fallback particles: 0..3 px squares
 
 // ---- bitmaps ----------------------------------------------------------------
 
@@ -93,8 +100,15 @@ void fx_init(void)
 	for (int i = 0; i < MAX_PARTICLES; i++)
 		particles[i].size = (i % 2) ? 3 : 2;
 
-	for (int t = 0; t < FX_TRAIL_LEN; t++)
+	for (int t = 0; t < FX_TRAIL_LEN; t++) {
 		trail_dots[t] = make_dot(TRAIL_SIZES[t], (LCDColor)GREY);
+		blit_from_bitmap(trail_dots[t], &trail_blits[t]);
+	}
+	chips_blit = chips != NULL;
+	for (int i = 0; i < PARTICLE_FRAMES && chips_blit; i++)
+		chips_blit = blit_from_bitmap(particle_chips[i], &chip_blits[i]);
+	for (int s = 0; s < 4; s++)
+		square_blits[s] = blit_rect(s, s);
 }
 
 // ---- particles --------------------------------------------------------------
@@ -233,13 +247,12 @@ void fx_draw_particles(void)
 			continue;
 		int x = (int)p->x;
 		int y = (int)p->y;
-		int size = p->size;
-		LCDBitmap* chip = particle_chips[i % PARTICLE_FRAMES];
-		if (chip != NULL) {
+		int size = p->size < 0 ? 0 : (p->size > 3 ? 3 : p->size);
+		if (chips_blit) {
 			size = PARTICLE_ART_SIZE;
-			pd->graphics->drawBitmap(chip, x, y, kBitmapUnflipped);
+			blit_draw(&chip_blits[i % PARTICLE_FRAMES], x, y);
 		} else {
-			pd->graphics->fillRect(x, y, size, size, kColorWhite);
+			blit_draw(&square_blits[size], x, y);
 		}
 		LCDRect* a = &area[p->group];
 		if (a->right == a->left) {
@@ -254,7 +267,7 @@ void fx_draw_particles(void)
 
 	for (int g = 0; g < PARTICLE_GROUPS; g++)
 		if (area[g].right != area[g].left)
-			pd->sprite->addDirtyRect(area[g]);
+			dirty_add(area[g]);
 }
 
 int fx_particle_count(void)
@@ -300,7 +313,7 @@ LCDRect fx_draw_trail(int ball, LCDRect area)
 		int size = TRAIL_SIZES[t];
 		int x = (int)trail_x[ball][t + 1] - size / 2;
 		int y = (int)trail_y[ball][t + 1] - size / 2;
-		pd->graphics->drawBitmap(trail_dots[t], x, y, kBitmapUnflipped);
+		blit_draw(&trail_blits[t], x, y);
 		if (x < area.left) area.left = x;
 		if (x + size > area.right) area.right = x + size;
 		if (y < area.top) area.top = y;
