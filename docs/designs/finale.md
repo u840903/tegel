@@ -11,7 +11,7 @@ When a ball or a laser shot is about to break the **last brick** of a level:
 1.  The game eases into **slow motion**, down to a quarter of normal speed, and the **music slows down** with it.
 2.  The **camera zooms in** (up to 3×), keeping the brick and the incoming ball in view, closer as the ball gets near.
 3.  The brick breaks with a **big explosion**: a large burst of particles, an expanding shockwave ring, a strong shake, a deep boom, and a short flash. The flash and shake are skipped with Reduce Flashing, as for other effects.
-4.  The camera zooms back out, speed and music return to normal, and the LEVEL CLEAR banner and tally play as before.
+4.  The game cuts straight to LEVEL CLEAR at normal size (the author's choice: no zoom out); the explosion plays out under the banner, and speed and music are back to normal.
 
 If the ball misses after all (it can happen when another ball knocks it, or the prediction runs out), the slow motion eases back out and play goes on.
 
@@ -20,14 +20,14 @@ If the ball misses after all (it can happen when another ball knocks it, or the 
 *   **The trigger.** While exactly one brick is left (and not in Stress), each Play frame the core copies the game and runs every ball and shot ahead for `FINALE_LOOKAHEAD` frames (25, half a second). If that breaks the last brick, the finale starts and remembers that brick's cell (`finale_row`, `finale_col`).
 *   **Slow motion.** `Game.slow` (0 to `FINALE_SLOW`, 0.75) moves toward its target by `FINALE_SLOW / FINALE_EASE_FRAMES` each Play frame: toward `FINALE_SLOW` while the finale runs, back toward 0 otherwise. Balls, shots and capsules move `1 - slow` of their normal distance per frame. The paddle keeps full speed. The level clock and the laser time don't count while the finale runs.
 *   **A miss.** If the finale runs `FINALE_MAX_FRAMES` (160) without the brick breaking, it ends and `slow` eases back to 0.
-*   **The hit.** When the last brick breaks during the finale, `Game.finale_hit` is set and LEVEL CLEAR lasts `FINALE_OUT_FRAMES` (60) longer, for the explosion and the zoom out. `game_clear_time()` gives LEVEL CLEAR's presentation time (the state time minus that delay), so the banner and tally start after it.
+*   **The hit.** When the last brick breaks during the finale, `Game.finale_hit` is set (it starts the explosion). LEVEL CLEAR can wait `FINALE_OUT_FRAMES` longer; it is 0, so the game cuts straight to LEVEL CLEAR (the author's choice after seeing a zoom out). `game_clear_time()` gives LEVEL CLEAR's presentation time (the state time minus that delay), so the banner and tally start after it.
 *   **Reset.** A new serve clears every finale field.
 *   **Replays.** `slow`, `finale_frames`, `finale_row`, `finale_col` and `finale_hit` are in the checksum.
 
 ## Drawing (platform)
 
-*   **Camera mode** runs while `slow > 0`, or during the first `FINALE_OUT_FRAMES` of a LEVEL CLEAR after a finale hit. In it, the brick layer and the paddle sprites are hidden, and the playfield is drawn directly through a camera (centre and zoom): the remaining brick(s), the balls, shots, capsules, the paddle and the particles. The score bar stays as it is. Only a handful of objects are on screen, so this is cheap: no full-screen scaling.
-*   **The camera** keeps the last brick in the centre of the screen (the author's choice: the view may go past the playfield's edges, which show black). Its zoom follows `slow` up to `FINALE_ZOOM_MAX` (3), limited so the nearest ball (or shot) stays in view, and is smoothed each frame. After the hit it holds on the brick, then eases back to 1× over the delay, and normal drawing resumes.
+*   **Camera mode** runs while `slow > 0` in Play; the hit ends it at once. In it, the brick layer and the paddle sprites are hidden, and the playfield is drawn directly through a camera (centre and zoom): the remaining brick(s), the balls, shots, capsules, the paddle and the particles. The score bar stays as it is. Only a handful of objects are on screen, so this is cheap: no full-screen scaling.
+*   **The camera** keeps the last brick in the centre of the screen (the author's choice: the view may go past the playfield's edges, which show black). Its zoom follows `slow` up to `FINALE_ZOOM_MAX` (3), limited so the nearest ball (or shot) stays in view, and is smoothed each frame. The hit cuts back to normal drawing.
 *   **The explosion** (`fx.c`): `FX_FINALE_PARTICLES` particles thrown hard in every direction with a longer life, a shockwave ring growing over `FX_RING_FRAMES`, a shake of `FX_FINALE_SHAKE_PX` and a flash of the screen. The flash and shake are skipped with Reduce Flashing.
 *   **Sound:** the music's tempo is scaled by `1 - slow` (`music.c`). A deep, long boom plays at the hit (`sfx.c`).
 

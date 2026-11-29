@@ -163,7 +163,7 @@
 #define FINALE_SLOW         0.75f // slow motion at its deepest: things move 1 - this per frame (quarter speed)
 #define FINALE_EASE_FRAMES  20    // frames to ease into, and out of, slow motion
 #define FINALE_MAX_FRAMES   160   // a finale that hasn't hit by then ends (the ball missed)
-#define FINALE_OUT_FRAMES   60    // LEVEL CLEAR waits this long after a finale hit (explosion, zoom out)
+#define FINALE_OUT_FRAMES   0     // LEVEL CLEAR waits this long after a finale hit (0: cut straight to it, the author's choice)
 #define FINALE_ZOOM_MAX     3.0f  // the camera's closest zoom
 #define FX_FINALE_PARTICLES 48
 #define FX_FINALE_SHAKE_PX  6

@@ -698,6 +698,14 @@ static void draw_you_win(const Game* game)
 
 static void draw_level_clear(const Game* game)
 {
+	// The finale's shockwave ring, at normal size (the camera has cut away).
+	float rx, ry, rr;
+	int width;
+	if (fx_finale_ring(&rx, &ry, &rr, &width)) {
+		int r = (int)rr;
+		pd->graphics->drawEllipse((int)rx - r, (int)ry - r, 2 * r, 2 * r, width, 0.0f, 360.0f, kColorWhite);
+		pd->sprite->addDirtyRect((LCDRect){ (int)rx - r - 1, (int)rx + r + 1, (int)ry - r - 1, (int)ry + r + 1 });
+	}
 	int t = game_clear_time(game);
 	draw_lasting_banner(level_clear_table, "LEVEL CLEAR", t, CLEAR_TALLY_START + CLEAR_TALLY_FRAMES, BANNER_Y);
 
@@ -721,60 +729,45 @@ static void draw_level_clear(const Game* game)
 static bool cam_on;
 static float cam_x, cam_y, cam_zoom = 1.0f;
 
+// Camera mode lasts while the slow motion does; the hit cuts straight to
+// LEVEL CLEAR at normal size (the author's choice: no zoom out).
 static bool camera_wanted(const Game* game)
 {
-	if (game->state == STATE_PLAY && game->slow > 0.0f)
-		return true;
-	return game->state == STATE_LEVEL_CLEAR && game->finale_hit && game_clear_time(game) < 0;
+	return game->state == STATE_PLAY && game->slow > 0.0f;
 }
 
 // Aim the camera: the last brick in the centre (the author's choice; the view
 // may go past the playfield's edges), zoomed with the slow motion but kept wide
-// enough to show the nearest ball or shot; after the hit, hold on the brick,
-// then ease back out. Smoothed every frame.
+// enough to show the nearest ball or shot. Smoothed every frame.
 static void camera_update(const Game* game)
 {
 	float bx = brick_center_x(game->finale_col);
 	float by = brick_center_y(game->finale_row);
 	float tx = bx, ty = by, tz = 1.0f;
-	if (game->state == STATE_PLAY) {
-		float ox = bx, oy = by + 60.0f, best = 1e9f;
-		for (int i = 0; i < game->ball_count; i++) {
-			float dx = game->balls[i].x - bx, dy = game->balls[i].y - by;
-			if (dx * dx + dy * dy < best) {
-				best = dx * dx + dy * dy;
-				ox = game->balls[i].x;
-				oy = game->balls[i].y;
-			}
-		}
-		for (int i = 0; i < MAX_SHOTS; i++) {
-			const Shot* s = &game->powers.shots[i];
-			float dx = s->x - bx, dy = s->y - by;
-			if (s->active && dx * dx + dy * dy < best) {
-				best = dx * dx + dy * dy;
-				ox = s->x;
-				oy = s->y;
-			}
-		}
-		float hx = (bx > ox ? bx - ox : ox - bx) + 30.0f;
-		float hy = (by > oy ? by - oy : oy - by) + 20.0f;
-		float fit = PLAY_CX / hx < PLAY_HALF_H / hy ? PLAY_CX / hx : PLAY_HALF_H / hy;
-		tz = 1.0f + (FINALE_ZOOM_MAX - 1.0f) * (game->slow / FINALE_SLOW);
-		if (tz > fit)
-			tz = fit > 1.0f ? fit : 1.0f;
-	} else {
-		// After the hit: hold close on the brick for the first 40%, then ease out.
-		int left = -game_clear_time(game);   // FINALE_OUT_FRAMES .. 1
-		float out = 1.0f - (float)left / (float)FINALE_OUT_FRAMES;
-		if (out < 0.4f) {
-			tz = cam_zoom > FINALE_ZOOM_MAX * 0.8f ? cam_zoom : FINALE_ZOOM_MAX * 0.8f;
-		} else {
-			float u = (out - 0.4f) / 0.6f;
-			tz = 1.0f + (FINALE_ZOOM_MAX * 0.8f - 1.0f) * (1.0f - u);
-			tx = bx + (PLAY_CX - bx) * u;
-			ty = by + (PLAY_CY - by) * u;
+	float ox = bx, oy = by + 60.0f, best = 1e9f;
+	for (int i = 0; i < game->ball_count; i++) {
+		float dx = game->balls[i].x - bx, dy = game->balls[i].y - by;
+		if (dx * dx + dy * dy < best) {
+			best = dx * dx + dy * dy;
+			ox = game->balls[i].x;
+			oy = game->balls[i].y;
 		}
 	}
+	for (int i = 0; i < MAX_SHOTS; i++) {
+		const Shot* s = &game->powers.shots[i];
+		float dx = s->x - bx, dy = s->y - by;
+		if (s->active && dx * dx + dy * dy < best) {
+			best = dx * dx + dy * dy;
+			ox = s->x;
+			oy = s->y;
+		}
+	}
+	float hx = (bx > ox ? bx - ox : ox - bx) + 30.0f;
+	float hy = (by > oy ? by - oy : oy - by) + 20.0f;
+	float fit = PLAY_CX / hx < PLAY_HALF_H / hy ? PLAY_CX / hx : PLAY_HALF_H / hy;
+	tz = 1.0f + (FINALE_ZOOM_MAX - 1.0f) * (game->slow / FINALE_SLOW);
+	if (tz > fit)
+		tz = fit > 1.0f ? fit : 1.0f;
 	if (!cam_on) {
 		cam_x = PLAY_CX;
 		cam_y = PLAY_CY;
