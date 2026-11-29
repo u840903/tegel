@@ -69,6 +69,13 @@ This is the game's first sound. Sound effects and music come later.
 *   **Does switching from one word to another click?** Answered by ear on the device in M12. See §9 for what happens if it does.
 *   **Does the echo blur the consonants?** Answered in M13 by the hidden-word test with the echo on and off. See §9.
 
+## As built: tuning and more words (2026-11-29)
+
+*   **Clicks and hiss** (the author heard a harsh "kitizzzsh"): hiss now hands over from where the previous sound's hiss ended (a T's burst is over), voice and hiss levels are smoothed (`SPEECH_VOICE_SMOOTH_MS` 4, `SPEECH_HISS_SMOOTH_MS` 15) so nothing switches with a click, and the voice fades out over a word's last 40 ms (`SPEECH_END_FADE_MS`).
+*   **Hissy sounds can use a bypass:** `hiss_hz` 0 means flat noise tilted up 6 dB per octave, with no band (Klatt's AB path). Research: a natural F is flat, weak noise at -15 to -25 dB below the vowel, and the vowel's formant glide out of it carries much of the cue.
+*   **By ear:** T has no hiss; F has no hiss but lip formants (300/1100/2200 Hz, 50 ms), chosen over flat F noise at -15, -20 and -25 dB; echo 25%.
+*   **All four power-ups speak:** UNSTOPPABLE and LASER were added (phonemes EH, Z, N, S, AA, P). S is flat bypass noise at about -15 dB; Z is voiced with a trace of hiss. `speech_pick` takes the last caught kind on a frame, as before. Four 3 s buffers: about 529 KB.
+
 ## Critical User Journeys (CUJs)
 
 ### CUJ 1: Multiball is announced

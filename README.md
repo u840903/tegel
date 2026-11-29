@@ -19,7 +19,7 @@ Turn the crank to move the paddle. Break the bricks. Catch a falling capsule and
   - **F (Fireball):** the paddle catches fire and keeps a charge (up to 3; more charges, bigger flames). The next ball to bounce off the paddle burns until it comes back, and every brick it hits explodes with the bricks around it.
   - **U (Unstoppable):** the paddle keeps a charge (up to 3; chevrons rise at its ends). The next ball to bounce off the paddle smashes straight through the bricks without bouncing, until it comes back. Catching U puts out a burning paddle, and catching F replaces Unstoppable: the paddle holds one kind at a time.
   - **L (Laser):** for 10 seconds a small cannon sits at each end of the paddle, and each press of A fires two shots straight up. Each shot breaks the first brick it hits. At most 3 pairs fly at once. The cannons blink in the last second. Catching another L starts the 10 seconds again.
-- **The voice:** catching M or F makes the game say MULTIBALL or FIREBALL, like a pinball announcer. The voice is made by the game's own code, with no recordings.
+- **The voice:** catching a capsule makes the game say its name: MULTIBALL, FIREBALL, UNSTOPPABLE or LASER, like a pinball announcer. The voice is made by the game's own code, with no recordings.
 - Losing a life clears every power-up: charges, Laser and shots in flight.
 - **Three levels:** Level 1, Level 2 (Pillars) and Level 3 (Vault). Score, lives and ball speed carry over from level to level. Clear all three to win.
 - **Clock:** each level has a countdown in the score bar (3:00, 3:20, 3:40). Every second left when you clear the level scores 10 points. The clock only runs while the ball is in play. At 0:00 nothing bad happens; you just get no time bonus.

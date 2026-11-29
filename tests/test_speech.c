@@ -233,8 +233,8 @@ static void test_rule(void)
 	CHECK(speech_word_for_power(POWER_NONE) == SPEECH_NONE);
 	CHECK(speech_word_for_power(POWER_MULTIBALL) == SPEECH_MULTIBALL);
 	CHECK(speech_word_for_power(POWER_FIRE) == SPEECH_FIREBALL);
-	CHECK(speech_word_for_power(POWER_UNSTOPPABLE) == SPEECH_NONE);
-	CHECK(speech_word_for_power(POWER_LASER) == SPEECH_NONE);
+	CHECK(speech_word_for_power(POWER_UNSTOPPABLE) == SPEECH_UNSTOPPABLE);
+	CHECK(speech_word_for_power(POWER_LASER) == SPEECH_LASER);
 	CHECK(speech_word_for_power(-1) == SPEECH_NONE);
 	CHECK(speech_word_for_power(POWER_KIND_COUNT) == SPEECH_NONE);
 
@@ -242,8 +242,8 @@ static void test_rule(void)
 	CHECK(speech_pick(&ev) == SPEECH_NONE);
 	add_event(&ev, EVENT_CAPSULE_CAUGHT, POWER_MULTIBALL);
 	CHECK(speech_pick(&ev) == SPEECH_MULTIBALL);
-	add_event(&ev, EVENT_CAPSULE_CAUGHT, POWER_UNSTOPPABLE);   // M then U: still MULTIBALL
-	CHECK(speech_pick(&ev) == SPEECH_MULTIBALL);
+	add_event(&ev, EVENT_CAPSULE_CAUGHT, POWER_UNSTOPPABLE);   // M then U on one frame: the last, UNSTOPPABLE
+	CHECK(speech_pick(&ev) == SPEECH_UNSTOPPABLE);
 	add_event(&ev, EVENT_BRICK_BROKEN, 0);
 	add_event(&ev, EVENT_CAPSULE_CAUGHT, POWER_FIRE);          // then F: FIREBALL
 	CHECK(speech_pick(&ev) == SPEECH_FIREBALL);
@@ -253,7 +253,10 @@ static void test_rule(void)
 	EventList only_u = { .count = 0 };
 	add_event(&only_u, EVENT_CAPSULE_CAUGHT, POWER_UNSTOPPABLE);
 	add_event(&only_u, EVENT_CAPSULE_CAUGHT, POWER_LASER);
-	CHECK(speech_pick(&only_u) == SPEECH_NONE);
+	CHECK(speech_pick(&only_u) == SPEECH_LASER);
+	EventList none = { .count = 0 };
+	add_event(&none, EVENT_CAPSULE_CAUGHT, POWER_NONE);
+	CHECK(speech_pick(&none) == SPEECH_NONE);
 
 	CHECK(!speech_should_play(SPEECH_NONE, SPEECH_NONE));
 	CHECK(speech_should_play(SPEECH_NONE, SPEECH_MULTIBALL));

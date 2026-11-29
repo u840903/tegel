@@ -8,7 +8,7 @@
 #include "speech/phonemes.h"
 
 // The word list, written once. Adding a word: add it here and give it steps in words.c.
-#define SPEECH_WORDS(X) X(MULTIBALL) X(FIREBALL)
+#define SPEECH_WORDS(X) X(MULTIBALL) X(FIREBALL) X(UNSTOPPABLE) X(LASER)
 
 // SPEECH_NONE is first and negative: SPEECH_MULTIBALL stays 0, and the enum is signed.
 #define SPEECH_WORD_ENUM(name) SPEECH_##name,

@@ -98,7 +98,7 @@ static void press_a(void)
 		changed = false;
 	}
 	if (word_choice == WORD_HIDDEN) {
-		last_word = (SpeechWord)(pd->system->getCurrentTimeMilliseconds() & 1u);
+		last_word = (SpeechWord)(pd->system->getCurrentTimeMilliseconds() % (unsigned)SPEECH_WORD_COUNT);
 		hidden = true;
 		revealed = false;
 	} else {

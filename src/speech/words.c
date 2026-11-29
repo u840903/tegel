@@ -27,6 +27,30 @@ static const WordStep FIREBALL_STEPS[] = {
 	{ PH_L,   0,  85,  80,  STEP_STRETCH },
 };
 
+// UN-STOP-a-ble: the stress (highest pitch) on STOP. The T after the S has no
+// burst, as in real speech.
+static const WordStep UNSTOPPABLE_STEPS[] = {
+	{ PH_AH,  70, 105, 100, 0 },
+	{ PH_N,   0,  105, 90,  0 },
+	{ PH_S,   0,  110, 100, 0 },
+	{ PH_T,   0,  115, 100, 0 },
+	{ PH_AA,  0,  120, 100, 0 },
+	{ PH_P,   0,  110, 100, 0 },
+	{ PH_AH,  60, 105, 90,  0 },
+	{ PH_B,   0,  100, 100, 0 },
+	{ PH_AH,  50, 95,  90,  0 },
+	{ PH_L,   0,  85,  80,  STEP_STRETCH },
+};
+
+// LAY-ZER: EH gliding to IY makes the "AY", and the ER is drawn out.
+static const WordStep LASER_STEPS[] = {
+	{ PH_L,   0,  110, 80,  0 },
+	{ PH_EH,  0,  120, 100, 0 },
+	{ PH_IY,  50, 115, 90,  0 },
+	{ PH_Z,   0,  105, 100, 0 },
+	{ PH_ER,  0,  95,  100, STEP_STRETCH },
+};
+
 typedef struct {
 	const WordStep* steps;
 	int count;
@@ -35,6 +59,8 @@ typedef struct {
 static const WordData WORDS[SPEECH_WORD_COUNT] = {
 	[SPEECH_MULTIBALL] = { MULTIBALL_STEPS, (int)(sizeof MULTIBALL_STEPS / sizeof MULTIBALL_STEPS[0]) },
 	[SPEECH_FIREBALL] = { FIREBALL_STEPS, (int)(sizeof FIREBALL_STEPS / sizeof FIREBALL_STEPS[0]) },
+	[SPEECH_UNSTOPPABLE] = { UNSTOPPABLE_STEPS, (int)(sizeof UNSTOPPABLE_STEPS / sizeof UNSTOPPABLE_STEPS[0]) },
+	[SPEECH_LASER] = { LASER_STEPS, (int)(sizeof LASER_STEPS / sizeof LASER_STEPS[0]) },
 };
 
 #define SPEECH_WORD_NAME(name) #name,
