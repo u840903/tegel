@@ -33,6 +33,10 @@ WARN = -Wall -Wextra -Werror -Wdouble-promotion -Wstrict-prototypes -ffp-contrac
 
 UDEFS = $(WARN)
 
+# The speech synthesizer uses cosf and expf. common.mk links the Simulator with
+# -lm but not the device, so add it here (before the include).
+ULIBS = -lm
+
 ifeq ($(DEBUG),1)
 UDEFS += -DTEGEL_DEBUG=1
 # Separate object folder so debug and release builds never share objects.
@@ -68,14 +72,17 @@ $(OBJS) $(OBJDIR)/pdex.${DYLIB_EXT}: | test
 
 HOST_CC   = clang
 HOST_FLAGS = -std=c11 $(WARN) -fsanitize=address,undefined -g -Isrc
-TEST_SRC  = $(wildcard src/core/*.c src/levels/*.c tests/*.c)
+TEST_SRC  = $(wildcard src/core/*.c src/levels/*.c src/speech/*.c tests/*.c)
 CORE_SRC  = $(wildcard src/core/*.c src/levels/*.c)
 
-.PHONY: test replay install sim fetch-rec
+.PHONY: test replay install sim fetch-rec speech-wav
 
 test:
 	@if [ -d src/core ] && grep -rnE '\b(malloc|calloc|realloc|free|sinf|cosf|atan2f)[[:space:]]*\(' src/core; then \
 		echo "error: allocation or trig call in src/core (see CONVENTIONS.md rules 2 and 12)"; exit 1; \
+	fi
+	@if [ -d src/speech ] && grep -rnE '\b(malloc|calloc|realloc|free)[[:space:]]*\(' src/speech; then \
+		echo "error: allocation in src/speech (see CONVENTIONS.md rule 15)"; exit 1; \
 	fi
 	$(HOST_CC) $(HOST_FLAGS) $(TEST_SRC) -o tests/run_tests
 	./tests/run_tests
@@ -84,6 +91,12 @@ replay:
 	@if [ -z "$(REC)" ]; then echo "usage: make replay REC=recordings/<name>.dat [FRAME=N]"; exit 1; fi
 	$(HOST_CC) $(HOST_FLAGS) $(CORE_SRC) tools/replay.c -o tools/replay
 	./tools/replay $(REC) $(FRAME)
+
+# Render every word with the default voice into build/speech/<name>.wav (Mac only).
+speech-wav:
+	mkdir -p build/speech
+	$(HOST_CC) $(HOST_FLAGS) $(wildcard src/speech/*.c) tools/speech_wav.c -o tools/speech_wav -lm
+	./tools/speech_wav
 
 # Copy the built game to a USB-connected Playdate and start it.
 install: all

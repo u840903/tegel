@@ -33,6 +33,9 @@ void debug_on_pause(void);
 void debug_on_resume(void);
 void debug_on_terminate(void);
 
+// The overlay's small font (also used by the Voice screen).
+LCDFont* debug_small_font(void);
+
 #else
 
 static inline void debug_init(LCDFont* game_font) { (void)game_font; }
@@ -53,6 +56,7 @@ static inline void debug_skip_frame_timing(void) {}
 static inline void debug_on_pause(void) {}
 static inline void debug_on_resume(void) {}
 static inline void debug_on_terminate(void) {}
+static inline LCDFont* debug_small_font(void) { return NULL; }
 
 #endif
 

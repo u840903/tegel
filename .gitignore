@@ -8,6 +8,7 @@ Source/pdex.so
 Source/pdex.dll
 tests/run_tests
 tools/replay
+tools/speech_wav
 *.dSYM
 
 # macOS

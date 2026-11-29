@@ -100,6 +100,8 @@ Dithered (grey-pattern) art on fast-moving objects shimmers on the Playdate's re
 
 ### 5. Music that follows the pace (deferred, D7)
 
+> **Update (2026-11-29):** D7 is partly replaced: the announcer voice (MULTIBALL, FIREBALL) is in, through an event listener as planned here. See [speech.md](../designs/speech.md). Music and sound effects stay deferred.
+
 > **Decision (D7):** no audio in version 1, neither music nor sound effects. The trade-off: sound is a large part of how a hit *feels*, so M4 has to carry the feel with visuals alone. Brick hits and other events still go through the event function, so adding sound later means adding a listener, not editing physics. The notes below are kept for when audio returns.
 
 This goal has two unsolved problems:

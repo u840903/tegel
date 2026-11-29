@@ -18,7 +18,7 @@ Version 1 is a complete, small game:
 *   lives and score
 *   a high score that is kept after the Playdate is switched off
 
-The code is laid out so more levels and power-ups can be added later without rewriting it. Version 1 has no sound. The game is written in C against the Playdate C API.
+The code is laid out so more levels and power-ups can be added later without rewriting it. Version 1 has no music or sound effects; the only sound is the announcer voice ([speech.md](speech.md)). The game is written in C against the Playdate C API.
 
 ## The Problem
 
@@ -58,7 +58,7 @@ The mechanics are well known, so building the rules is not the hard part. Three 
 
 ## Non-Goals
 
-*   **Any audio** in version 1, neither music nor sound effects. The game still reports its events in one place so sound can be added later.
+*   **Music and sound effects** in version 1. (The announcer voice was added later; see [speech.md](speech.md).) The game still reports its events in one place so sound can be added later.
 *   **Absolute crank control,** where crank angle equals paddle position.
 *   **Release** on Catalog or itch.io, or tuning for players other than the author.
 *   **More than one level or more than one power-up** in version 1.
@@ -539,7 +539,7 @@ Each alternative below was raised during the brainstorm or drafting and turned d
 *   **Cons**:
     *   Needs MIDI sequences and instruments set up in code, and "pace" has no definition.
     *   The largest cost and uncertainty in the brief.
-*   **Reason for rejection**: all audio deferred past version 1 (decision D7 in concepts_brief.md). The event list is ready for it.
+*   **Reason for rejection**: all audio deferred past version 1 (decision D7 in concepts_brief.md). The event list is ready for it. The voice alone was later added through it ([speech.md](speech.md)).
 
 --------------------------------------------------------------------------------
 

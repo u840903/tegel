@@ -2,6 +2,7 @@
 
 #include "platform/debug.h"
 #include "platform/pd.h"
+#include "platform/voicetest.h"
 
 static Settings* target = NULL;
 static PDMenuItem* sensitivity_item = NULL;
@@ -17,14 +18,20 @@ static void on_sensitivity(void* userdata)
 #ifdef TEGEL_DEBUG
 static PDMenuItem* debug_item = NULL;
 
-// Overlay, Stress and Fast start all show the overlay.
-static const char* DEBUG_OPTIONS[] = { "Normal", "Overlay", "Stress", "Fast start" };
-enum { DEBUG_NORMAL, DEBUG_OVERLAY, DEBUG_STRESS, DEBUG_FAST_START };
+// Overlay, Stress and Fast start all show the overlay. Voice replaces the game
+// with the Voice test screen and leaves the other settings as they were.
+static const char* DEBUG_OPTIONS[] = { "Normal", "Overlay", "Stress", "Fast start", "Voice" };
+enum { DEBUG_NORMAL, DEBUG_OVERLAY, DEBUG_STRESS, DEBUG_FAST_START, DEBUG_VOICE, DEBUG_OPTION_COUNT };
 
 static void on_debug(void* userdata)
 {
 	(void)userdata;
 	int mode = pd->system->getMenuItemValue(debug_item);
+	if (mode == DEBUG_VOICE) {
+		voicetest_set_active(true);
+		return;
+	}
+	voicetest_set_active(false);
 	target->fast_start = (mode == DEBUG_FAST_START);
 	target->stress = (mode == DEBUG_STRESS);
 	debug_set_overlay(mode != DEBUG_NORMAL);
@@ -41,7 +48,7 @@ void menu_init(Settings* settings)
 	settings->sensitivity = SENS_DEFAULT_INDEX;
 
 #ifdef TEGEL_DEBUG
-	debug_item = pd->system->addOptionsMenuItem("Debug", DEBUG_OPTIONS, 4, on_debug, NULL);
+	debug_item = pd->system->addOptionsMenuItem("Debug", DEBUG_OPTIONS, DEBUG_OPTION_COUNT, on_debug, NULL);
 	settings->fast_start = false;
 	settings->stress = false;
 #endif

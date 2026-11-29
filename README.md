@@ -19,6 +19,7 @@ Turn the crank to move the paddle. Break the bricks. Catch a falling capsule and
   - **F (Fireball):** the paddle catches fire and keeps a charge (up to 3; more charges, bigger flames). The next ball to bounce off the paddle burns until it comes back, and every brick it hits explodes with the bricks around it.
   - **U (Unstoppable):** the paddle keeps a charge (up to 3; chevrons rise at its ends). The next ball to bounce off the paddle smashes straight through the bricks without bouncing, until it comes back. Catching U puts out a burning paddle, and catching F replaces Unstoppable: the paddle holds one kind at a time.
   - **L (Laser):** coming; for now catching it does nothing.
+- **The voice:** catching M or F makes the game say MULTIBALL or FIREBALL, like a pinball announcer. The voice is made by the game's own code, with no recordings.
 - You lose a life only when the last ball is gone. The best score is saved on the Playdate.
 
 ## Build
@@ -61,6 +62,9 @@ You can also choose **Device → Upload Game to Device** in the Simulator.
 - **Overlay:** a box in the lower left with fps, play time, dropped frames, the longest frame, frame and work time, ball count, crank change and recording length. Choosing any option other than Normal resets the counters.
 - **Stress:** the performance test. Choose it, then press A on the title screen and A again to launch. Nine balls bounce forever at top speed, all 16 capsule slots keep falling (all four kinds), every ball burns and is Unstoppable, and the bricks come back. After 120 seconds, "dropped" should still read 0. Choose Normal to leave.
 - **Fast start:** each new game starts at top speed.
+- **Voice:** the Voice test screen replaces the game (which waits where it was). Up and down pick a row, left and right change it. **A** plays the chosen word, rendered again if a setting changed; with Word set to `?` it plays a random word without saying which, and **B** then shows which it was. Otherwise **B** plays the last word again. The values are on the screen, and each re-render also logs them as `#define` lines. Stress is silent. Choose another Debug option to leave.
+
+`make speech-wav` writes both words with the default voice to `build/speech/` as WAV files, for listening on the Mac. They are never part of the game.
 
 The two versions are built in separate folders, so you can switch between `make` and `make DEBUG=1` freely.
 
@@ -83,10 +87,11 @@ The best score is saved on the Playdate when a game ends with a new high score, 
 
 - `src/core/`: the game rules. Pure C with no Playdate calls, tested on the Mac (`make test`).
 - `src/platform/`: everything that talks to the Playdate: drawing, input, effects, saving, debug tools.
+- `src/speech/`: the voice synthesizer and the words. Plain C, tested on the Mac.
 - `src/levels/`: level layouts as text grids.
 - `Source/`: art, font and game metadata packed into `Tegel.pdx`.
 - `tools/`: the install, replay and art scripts. `tools/make_art.py` regenerates the game art (needs Python with Pillow).
-- `docs/designs/tegel.md`: the design.
+- `docs/designs/tegel.md`: the design. The voice: `docs/designs/speech.md`.
 
 ## Credits
 

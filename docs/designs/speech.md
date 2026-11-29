@@ -25,7 +25,7 @@ This is the game's first sound. Sound effects and music come later.
 
 **Terms used here.**
 
-*   *Stress*, *Overlay* and *Fast start* are the existing debug modes in the Debug menu (see tegel.md). Stress keeps the game at its busiest load. Overlay shows frame times. Fast start begins a game with the paddle already powered up, for quick testing.
+*   *Stress*, *Overlay* and *Fast start* are the existing debug modes in the Debug menu (see tegel.md). Stress keeps the game at its busiest load. Overlay shows frame times. Fast start begins each new game at top speed.
 *   *M11–M13* are this design's three milestones, defined in the [Detailed Implementation Plan](#detailed-implementation-plan). M11 builds the synthesizer, M12 puts the voice in the game, and M13 adds the Voice screen and tuning. Each ends with an *exam*: checks by Claude and the author.
 *   *Claude* is the coding agent that implements this plan. *The author* is the project owner, who plays the builds and judges them.
 
@@ -495,7 +495,7 @@ The L steps use level 80 so the L is quieter than the vowels around it. With the
     *   The word is the sum of the steps. The tail is `SPEECH_ECHO_TAIL * echo_ms * SPEECH_RATE / 1000` samples if Echo > 0, else 0.
     *   Speed scales the step lengths, the gap and the closures. The glide, the B rise, the T burst and the fades are fixed.
 *   **`int speech_render(SpeechWord w, const Voice* v, int16_t* out, int max, bool* cut);`**
-    *   `max` must be at most `SPEECH_MAX_SAMPLES` (asserted). `n = min(speech_word_length(w, v), max)`. It sets `*cut` to whether `n` is below the full length, writes `out[0, n)`, and returns `n`. It never allocates.
+    *   `max` is clamped to `SPEECH_MAX_SAMPLES` (the project uses no `assert`). `n = min(speech_word_length(w, v), max)`. It sets `*cut` to whether `n` is below the full length, writes `out[0, n)`, and returns `n`. It never allocates.
     *   `synth.c` owns `static float work[SPEECH_MAX_SAMPLES]` and a static timeline of at most `SPEECH_MAX_STEPS` steps. Passes 1–4 work in `work[0, n)` only; pass 5 converts it to `out`.
     *   All synthesizer state (buzz phase, filter histories, noise generator) starts fresh on every call: phase and histories at 0, the noise at `SPEECH_NOISE_SEED`. All level and frequency arithmetic below is in `float`.
 *   **The passes, in order:**

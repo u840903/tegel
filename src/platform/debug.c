@@ -287,4 +287,9 @@ void debug_init(LCDFont* font)
 	pd->system->logToConsole("debug build, commit %s", TEGEL_COMMIT);
 }
 
+LCDFont* debug_small_font(void)
+{
+	return small_font;
+}
+
 #endif

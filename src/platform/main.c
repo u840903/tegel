@@ -9,6 +9,8 @@
 #include "platform/pd.h"
 #include "platform/render.h"
 #include "platform/save.h"
+#include "platform/speech.h"
+#include "platform/voicetest.h"
 
 PlaydateAPI* pd = NULL;
 
@@ -50,7 +52,9 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 		input_init();
 		render_init(font);
 		fx_init();
+		speech_init();
 		debug_init(font);
+		voicetest_init(debug_small_font(), font);
 		menu_init(&menu_settings);
 		game_init(&game, 0, &menu_settings, save_read());
 
@@ -59,7 +63,12 @@ int eventHandler(PlaydateAPI* playdate, PDSystemEvent event, uint32_t arg)
 	}
 
 	case kEventPause:
+		speech_stop();
 		debug_on_pause();
+		break;
+
+	case kEventLock:
+		speech_stop();
 		break;
 
 	case kEventResume:
@@ -96,6 +105,14 @@ static int update(void* userdata)
 	(void)userdata;
 	debug_frame_start();
 
+	// The Voice test screen (debug builds) replaces the game; the game stays as it was.
+	if (voicetest_active()) {
+		static const GameInput NO_INPUT;
+		voicetest_frame();
+		debug_frame_end(&game, &NO_INPUT);
+		return 1;
+	}
+
 	GameInput input;
 	input_read(&input);
 
@@ -106,6 +123,7 @@ static int update(void* userdata)
 	save_on_game_end(&game, &events);
 
 	fx_frame(&game, &events);
+	speech_frame(&game, &events);
 	render_sync(&game);
 #ifdef TEGEL_DEBUG
 	pd->system->drawFPS(380, 0);   // debug builds only

@@ -10,6 +10,7 @@ Every Claude session follows these rules. The design is in [docs/designs/tegel.m
      - `loadBitmap`, `loadBitmapTable`, `loadFont`
      - `realloc`
      - `formatString`
+     - `sample->newSampleFromData`, `sample->freeSample`, `sampleplayer->newPlayer`. One exception: `speech_set_voice` may free and re-create the two speech samples. Only the debug Voice screen calls it, while the game is frozen.
 3. **`float` only.** Use `f` suffixes on constants and never use `double`. Logs and overlay numbers are whole numbers (for example microseconds or hundredths), because `-Wdouble-promotion -Werror` rejects floats passed to `logToConsole`.
 4. **Fixed step.** One fixed step per frame, with speeds in px/frame. Game logic never uses elapsed time.
 5. **Balls are a list.** Always use `balls[]` and `ball_count`. Never assume one ball.
@@ -26,3 +27,4 @@ Every Claude session follows these rules. The design is in [docs/designs/tegel.m
 12. **No trig in `src/core/`.** No `sinf`, `cosf` or `atan2f`. Use the constant tables.
 13. **Empty parameter lists.** Functions without parameters are declared `(void)`. Unused callback parameters get `(void)param;`.
 14. **Include paths.** Includes are written from `src/`, for example `#include "core/types.h"`.
+15. **`src/speech/` is plain C, like the core.** No `pd_api.h` and no `TEGEL_DEBUG`. It never allocates (`make test` checks this). It may use `cosf` and `expf`, because speech is not part of replays.

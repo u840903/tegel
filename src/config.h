@@ -77,6 +77,37 @@
 #define FX_BANNER_FRAMES      28    // capsule banner ("FIREBALL"): 16 sweep + 12 afterglow
 #define FX_FIRE_ANIM_TICKS    3     // frames per paddle-fire animation frame
 
+// Speech (M11+). See docs/designs/speech.md, item 66.
+#define SPEECH_ENABLED      1       // 0: silent, no player, no sample buffers
+#define SPEECH_RATE         22050   // samples per second
+#define SPEECH_MAX_SAMPLES  66150   // 3.0 s per word
+#define SPEECH_MAX_STEPS    32      // most steps in one word
+#define SPEECH_CTRL_BLOCK   64      // samples between filter updates (about 3 ms)
+#define SPEECH_FADE_MS      5       // fade-in and fade-out of every word
+#define SPEECH_PEAK         29204   // loudest sample after scaling: -1 dBFS of 32767
+#define SPEECH_PRESENCE_HZ  3500    // the fixed 4th formant
+#define SPEECH_PRESENCE_BW  300
+#define SPEECH_PULSE_PCT    10      // pulse width, percent of the pitch period
+#define SPEECH_B_RISE_MS    20      // the voice's rise after B's silence
+#define SPEECH_T_BURST_MS   15      // T's burst of hiss
+#define SPEECH_MIN_BW_HZ    40      // filter widths at least this
+#define SPEECH_MAX_F_PCT    45      // filter frequencies at most this percent of SPEECH_RATE
+#define SPEECH_ECHO_TAIL    3       // the buffer continues for this many echo delays after the word
+#define SPEECH_NOISE_SEED   0x9E3779B9u
+
+// Voice defaults (the announcer). Names, ranges and steps: VOICE_PARAMS in speech/synth.c.
+#define VOICE_PITCH_HZ      110
+#define VOICE_SPEED_PCT     80
+#define VOICE_HEAD_PCT      100
+#define VOICE_BUZZ_PCT      30
+#define VOICE_GLIDE_MS      40
+#define VOICE_FALL_PCT      30
+#define VOICE_STRETCH_PCT   180
+#define VOICE_HISS_PCT      100
+#define VOICE_GAP_MS        40
+#define VOICE_ECHO_PCT      35
+#define VOICE_ECHO_MS       130
+
 // Pool sizes
 #define MAX_BALLS           9     // every ball splits in 3: 1 -> 3 -> 9
 #define MAX_CAPSULES        16    // falling at once; a level may hold at most this many capsule bricks (any kind)
