@@ -26,7 +26,8 @@ typedef struct {
 typedef struct {
 	float x, y;    // centre
 	float vx, vy;  // px/frame; length equals the game speed
-	bool fire;     // burning for this trip (until its next paddle bounce)
+	uint8_t fire;  // fire level for this trip (until its next paddle bounce); 0 = not burning.
+	               // Its explosions break the (2*fire+1) square block around a hit brick.
 	bool unstoppable;     // breaks bricks without bouncing, for this trip
 } Ball;
 
@@ -63,17 +64,22 @@ typedef enum {
 	EVENT_LIFE_LOST,
 	EVENT_GAME_ENDED,
 	EVENT_CAPSULE_CAUGHT,   // at (paddle x, paddle y); data is the PowerKind
-	EVENT_EXPLOSION,        // at the centre brick; data says which cells broke
+	EVENT_EXPLOSION,        // at the centre brick; data says which cells broke (a 7x7 map)
 } EventType;
 
 typedef struct {
 	EventType type;
 	float x, y;
-	// EVENT_EXPLOSION: the cells that broke, bit (dr+1)*3 + (dc+1) for row
-	// offset dr and column offset dc from the centre.
+	// EVENT_EXPLOSION: the cells that broke, bit EXPLOSION_BIT(dr, dc) for row
+	// offset dr and column offset dc from the centre (-3..3 each).
 	// EVENT_CAPSULE_CAUGHT: the caught PowerKind. 0 for other events.
-	uint16_t data;
+	uint64_t data;
 } Event;
+
+// An explosion's broken-cell map: 7x7 cells around the centre, one bit each.
+#define EXPLOSION_REACH 3
+#define EXPLOSION_SIDE (2 * EXPLOSION_REACH + 1)
+#define EXPLOSION_BIT(dr, dc) (((dr) + EXPLOSION_REACH) * EXPLOSION_SIDE + ((dc) + EXPLOSION_REACH))
 
 typedef struct {
 	Event items[MAX_EVENTS];
@@ -90,10 +96,10 @@ typedef struct {
 // Power-up state carried by the paddle. See docs/designs/powerups.md.
 // Every field here is in the checksum: when adding one, add it to mix_powers
 // (core/replay_format.c) and to test_checksum_covers_powers (tests/test_replay.c).
-// Covered now: fire_charges, unstoppable_charges, laser_frames, laser_pairs, shots (active,
+// Covered now: fire_level, unstoppable_charges, laser_frames, laser_pairs, shots (active,
 // x, y), Ball.fire, Ball.unstoppable.
 typedef struct {
-	int fire_charges;   // 0..MAX_CHARGES
+	int fire_level;     // fire stacked on the paddle, 0..FIRE_MAX_LEVEL; the next ball takes it all
 	int unstoppable_charges;   // 0..MAX_CHARGES
 	int laser_frames;   // Play frames of Laser left, 0..LASER_FRAMES
 	int laser_pairs;    // pairs of cannons while Laser lasts, 1..LASER_MAX_PAIRS; 0 without Laser
@@ -151,7 +157,7 @@ static inline void events_clear(EventList* list)
 	list->count = 0;
 }
 
-static inline void events_push_data(EventList* list, EventType type, float x, float y, uint16_t data)
+static inline void events_push_data(EventList* list, EventType type, float x, float y, uint64_t data)
 {
 	if (list->count >= MAX_EVENTS) {
 		list->dropped++;

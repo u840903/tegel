@@ -26,7 +26,7 @@ static void powers_reset(Game* game)
 {
 	game->powers = (Powers){ 0 };
 	for (int i = 0; i < MAX_BALLS; i++) {
-		game->balls[i].fire = false;
+		game->balls[i].fire = 0;
 		game->balls[i].unstoppable = false;
 	}
 }
@@ -181,11 +181,15 @@ static void catch_capsules(Game* game, EventList* events)
 			break;
 		// The paddle holds one kind of charge: a new kind replaces the other.
 		case POWER_FIRE:
+			// Fire stacks: each F raises the level (bigger flames, bigger explosions).
 			game->powers.unstoppable_charges = 0;
-			add_charge(game, &game->powers.fire_charges);
+			if (game->powers.fire_level < FIRE_MAX_LEVEL)
+				game->powers.fire_level++;
+			else
+				game->score += POWER_CAP_POINTS;
 			break;
 		case POWER_UNSTOPPABLE:
-			game->powers.fire_charges = 0;
+			game->powers.fire_level = 0;
 			add_charge(game, &game->powers.unstoppable_charges);
 			break;
 		case POWER_LASER:
@@ -293,10 +297,10 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 		// Stress tops up: every ball burns with Unstoppable, the charges and
 		// the laser time are full, and A is pressed (below).
 		for (int i = 0; i < game->ball_count; i++) {
-			game->balls[i].fire = true;
+			game->balls[i].fire = FIRE_MAX_LEVEL;
 			game->balls[i].unstoppable = true;
 		}
-		game->powers.fire_charges = MAX_CHARGES;
+		game->powers.fire_level = FIRE_MAX_LEVEL;
 		game->powers.unstoppable_charges = MAX_CHARGES;
 		game->powers.laser_frames = LASER_FRAMES;
 		game->powers.laser_pairs = LASER_MAX_PAIRS;

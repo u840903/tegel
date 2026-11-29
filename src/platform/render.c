@@ -598,7 +598,7 @@ enum { FIRE_W = 48, FIRE_H = 12 };
 // for Unstoppable (drawn XOR so they show over the flames). More charges, more of each.
 static void draw_paddle_charges(const Game* game)
 {
-	int fire = game->powers.fire_charges;
+	int fire = game->powers.fire_level;
 	int unstoppable = game->powers.unstoppable_charges;
 	if (fire <= 0 && unstoppable <= 0)
 		return;

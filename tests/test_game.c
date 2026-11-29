@@ -735,39 +735,49 @@ static void test_fire_charges(void)
 	start_and_launch(&g, &ev);
 	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
 
-	// A catch puts a charge on the paddle; the ball in the air does not burn.
+	// A catch puts fire on the paddle (level 1); the ball in the air does not burn.
 	put_capsule_on_paddle(&g, 0, POWER_FIRE);
 	step(&g, no_input(), &ev);
-	CHECK(g.powers.fire_charges == 1);
+	CHECK(g.powers.fire_level == 1);
 	CHECK(!g.balls[0].fire);
 
 	// The next ball to bounce off the paddle takes it.
 	ball_onto_paddle(&g, 0);
 	step(&g, no_input(), &ev);
 	CHECK(count_events(&ev, EVENT_PADDLE_HIT) == 1);
-	CHECK(g.balls[0].fire);
-	CHECK(g.powers.fire_charges == 0);
+	CHECK(g.balls[0].fire == 1);
+	CHECK(g.powers.fire_level == 0);
 
 	// Its trip ends at its next paddle bounce.
 	ball_onto_paddle(&g, 0);
 	step(&g, no_input(), &ev);
 	CHECK(!g.balls[0].fire);
 
-	// Charges stop at 3; a 4th catch gives points.
+	// Fire stacks: each F raises the level, up to FIRE_MAX_LEVEL; a catch at
+	// the top gives points. The next ball takes the whole stack.
 	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
-	for (int k = 0; k < 3; k++) {
+	for (int k = 0; k < 2; k++) {
 		put_capsule_on_paddle(&g, 0, POWER_FIRE);
 		step(&g, no_input(), &ev);
 	}
-	CHECK(g.powers.fire_charges == MAX_CHARGES);
+	CHECK(g.powers.fire_level == 2);
+	ball_onto_paddle(&g, 0);
+	step(&g, no_input(), &ev);
+	CHECK(g.balls[0].fire == 2 && g.powers.fire_level == 0);
+	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
+	for (int k = 0; k < FIRE_MAX_LEVEL; k++) {
+		put_capsule_on_paddle(&g, 0, POWER_FIRE);
+		step(&g, no_input(), &ev);
+	}
+	CHECK(g.powers.fire_level == FIRE_MAX_LEVEL);
 	int score = g.score;
 	put_capsule_on_paddle(&g, 0, POWER_FIRE);
 	step(&g, no_input(), &ev);
-	CHECK(g.powers.fire_charges == MAX_CHARGES);
+	CHECK(g.powers.fire_level == FIRE_MAX_LEVEL);
 	CHECK(g.score == score + POWER_CAP_POINTS);
 
 	// A split: the original keeps burning, the copies are plain.
-	g.balls[0].fire = true;
+	g.balls[0].fire = 1;
 	put_capsule_on_paddle(&g, 0, POWER_MULTIBALL);
 	step(&g, no_input(), &ev);
 	CHECK(g.ball_count == 3);
@@ -781,7 +791,7 @@ static void test_fire_charges(void)
 	for (int i = 0; i < 200 && g.state != STATE_SERVE; i++)
 		step(&g, no_input(), &ev);
 	CHECK(g.state == STATE_SERVE);
-	CHECK(g.powers.fire_charges == 0);
+	CHECK(g.powers.fire_level == 0);
 	for (int i = 0; i < MAX_BALLS; i++)
 		CHECK(!g.balls[i].fire);
 }
@@ -799,13 +809,13 @@ static void test_unstoppable_charges(void)
 	step(&g, no_input(), &ev);
 	put_capsule_on_paddle(&g, 0, POWER_FIRE);
 	step(&g, no_input(), &ev);
-	CHECK(g.powers.fire_charges == 2);
+	CHECK(g.powers.fire_level == 2);
 	put_capsule_on_paddle(&g, 0, POWER_UNSTOPPABLE);
 	step(&g, no_input(), &ev);
-	CHECK(g.powers.unstoppable_charges == 1 && g.powers.fire_charges == 0);
+	CHECK(g.powers.unstoppable_charges == 1 && g.powers.fire_level == 0);
 	put_capsule_on_paddle(&g, 0, POWER_FIRE);
 	step(&g, no_input(), &ev);
-	CHECK(g.powers.fire_charges == 1 && g.powers.unstoppable_charges == 0);
+	CHECK(g.powers.fire_level == 1 && g.powers.unstoppable_charges == 0);
 	put_capsule_on_paddle(&g, 0, POWER_UNSTOPPABLE);
 	step(&g, no_input(), &ev);
 
@@ -813,7 +823,7 @@ static void test_unstoppable_charges(void)
 	ball_onto_paddle(&g, 0);
 	step(&g, no_input(), &ev);
 	CHECK(g.balls[0].unstoppable && !g.balls[0].fire);
-	CHECK(g.powers.unstoppable_charges == 0 && g.powers.fire_charges == 0);
+	CHECK(g.powers.unstoppable_charges == 0 && g.powers.fire_level == 0);
 
 	// Split copies don't get Unstoppable.
 	g.balls[0].y = 150.0f;

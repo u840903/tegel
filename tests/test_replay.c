@@ -272,7 +272,7 @@ static void test_checksum_covers_powers(void)
 	CHECK(game_checksum(&t) != base);
 
 	t = g;
-	t.powers.fire_charges = 1;
+	t.powers.fire_level = 1;
 	CHECK(game_checksum(&t) != base);
 
 	t = g;
@@ -324,9 +324,9 @@ static void test_checksum_covers_powers(void)
 	t = g;
 	t.ball_count = 1;
 	uint32_t one_ball = game_checksum(&t);
-	t.balls[0].fire = true;
+	t.balls[0].fire = 1;
 	CHECK(game_checksum(&t) != one_ball);
-	t.balls[0].fire = false;
+	t.balls[0].fire = 0;
 	t.balls[0].unstoppable = true;
 	CHECK(game_checksum(&t) != one_ball);
 }

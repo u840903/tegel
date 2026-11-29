@@ -69,11 +69,12 @@ void physics_enforce_min_vy(Ball* ball, float speed);
 // MAX_BALLS).
 bool game_spawn_multiball(Game* game);
 
-// Fireball: break the brick at (row, col) and every living brick among the 8
-// around it, row by row and left to right, without events of their own. Pushes
-// one EVENT_EXPLOSION at the centre with the mask of the cells that broke.
-// Bricks broken this way never explode in turn.
-void explode(Game* game, int row, int col, EventList* events);
+// Fireball: break the brick at (row, col) and every living brick in the square
+// block reaching `reach` cells around it (1: 3x3, 2: 5x5, 3: 7x7), row by row
+// and left to right, without events of their own. Pushes one EVENT_EXPLOSION
+// at the centre with the map of the cells that broke. Bricks broken this way
+// never explode in turn.
+void explode(Game* game, int row, int col, int reach, EventList* events);
 
 // Laser: move every shot up SHOT_SPEED. A shot whose top passes WALL_TOP is
 // gone. Otherwise the living brick under its top end, if any, breaks (with an

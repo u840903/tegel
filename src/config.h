@@ -49,7 +49,8 @@
 #define POINTS_BRICK        10
 #define LIFE_BONUS          500
 #define POWER_CAP_POINTS    100   // a catch at the cap: 9 balls, or 3 charges
-#define MAX_CHARGES         3     // fire or Unstoppable charges waiting on the paddle (each)
+#define MAX_CHARGES         3     // Unstoppable charges waiting on the paddle
+#define FIRE_MAX_LEVEL      3     // fire stacks on the paddle up to this level; the explosion reaches this many cells out
 
 // Laser (frames, px, px/frame). See docs/designs/powerups.md §6.
 #define LASER_FRAMES        500   // 10 s of Laser per catch

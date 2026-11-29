@@ -273,7 +273,7 @@ static void test_explode(void)
 	g.bricks[3][5].alive = false;   // already empty: not in the mask
 	g.bricks_left--;
 	g.bricks[2][4].power = POWER_MULTIBALL;
-	explode(&g, 3, 4, &ev);
+	explode(&g, 3, 4, 1, &ev);
 	for (int r = 2; r <= 4; r++)
 		for (int c = 3; c <= 5; c++)
 			CHECK(!g.bricks[r][c].alive);
@@ -285,28 +285,57 @@ static void test_explode(void)
 	CHECK(count_type(&ev, EVENT_EXPLOSION) == 1);
 	CHECK(count_type(&ev, EVENT_BRICK_BROKEN) == 0);
 	CHECK(ev.items[0].x == brick_center_x(4) && ev.items[0].y == brick_center_y(3));
-	CHECK(ev.items[0].data == (0x1FF & ~(1u << (1 * 3 + 2))));
+	uint64_t block = 0;
+	for (int dr = -1; dr <= 1; dr++)
+		for (int dc = -1; dc <= 1; dc++)
+			block |= (uint64_t)1 << EXPLOSION_BIT(dr, dc);
+	CHECK(ev.items[0].data == (block & ~((uint64_t)1 << EXPLOSION_BIT(0, 1))));
 	// The capsule brick in the blast dropped its capsule.
 	CHECK(g.capsules[0].active && g.capsules[0].power == POWER_MULTIBALL);
 	CHECK(g.capsules[0].x == brick_center_x(4) && g.capsules[0].y == brick_center_y(2));
 
 	// No chain: a second explosion next to it breaks only its own block.
 	ev.count = 0;
-	explode(&g, 3, 6, &ev);
+	explode(&g, 3, 6, 1, &ev);
 	CHECK(g.bricks_broken == 8 + 6);
 	CHECK(g.bricks[3][7].alive == false && g.bricks[3][8].alive);
 
 	// Corner: only the cells inside the grid.
 	full_grid(&g);
 	ev.count = 0;
-	explode(&g, 0, 0, &ev);
+	explode(&g, 0, 0, 1, &ev);
 	CHECK(g.bricks_broken == 4);
-	CHECK(ev.items[0].data == ((1u << 4) | (1u << 5) | (1u << 7) | (1u << 8)));
+	CHECK(ev.items[0].data == (((uint64_t)1 << EXPLOSION_BIT(0, 0)) | ((uint64_t)1 << EXPLOSION_BIT(0, 1)) |
+	                           ((uint64_t)1 << EXPLOSION_BIT(1, 0)) | ((uint64_t)1 << EXPLOSION_BIT(1, 1))));
 	full_grid(&g);
 	ev.count = 0;
-	explode(&g, BRICK_ROWS - 1, BRICK_COLS - 1, &ev);
+	explode(&g, BRICK_ROWS - 1, BRICK_COLS - 1, 1, &ev);
 	CHECK(g.bricks_broken == 4);
-	CHECK(ev.items[0].data == ((1u << 0) | (1u << 1) | (1u << 3) | (1u << 4)));
+	CHECK(ev.items[0].data == (((uint64_t)1 << EXPLOSION_BIT(-1, -1)) | ((uint64_t)1 << EXPLOSION_BIT(-1, 0)) |
+	                           ((uint64_t)1 << EXPLOSION_BIT(0, -1)) | ((uint64_t)1 << EXPLOSION_BIT(0, 0))));
+
+	// Stacked fire reaches further: level 2 breaks 5x5, level 3 breaks 7x7,
+	// and the map lists every cell.
+	for (int reach = 2; reach <= FIRE_MAX_LEVEL; reach++) {
+		full_grid(&g);
+		ev.count = 0;
+		explode(&g, 3, 7, reach, &ev);
+		int side = 2 * reach + 1;
+		CHECK(g.bricks_broken == side * side);
+		CHECK(__builtin_popcountll(ev.items[0].data) == side * side);
+		CHECK(!g.bricks[3 - reach][7 - reach].alive && !g.bricks[3 + reach][7 + reach].alive);
+		CHECK(g.bricks[3][7 + reach + 1].alive);
+	}
+
+	// A burning ball's level sets its explosion: a level-2 ball breaks 5x5.
+	full_grid(&g);
+	ev.count = 0;
+	g.ball_count = 1;
+	g.speed = 2.5f;
+	g.balls[0] = (Ball){ brick_center_x(7), brick_center_y(BRICK_ROWS - 1) + 12.0f, 0.0f, -2.5f, 2, false };
+	for (int i = 0; i < 10 && g.bricks_broken == 0; i++)
+		ball_step(&g, 0, &ev);
+	CHECK(g.bricks_broken == 3 * 5);   // the bottom row: 3 rows of the 5x5 block are inside the grid
 }
 
 // A burning ball explodes the brick it hits and still bounces off it.

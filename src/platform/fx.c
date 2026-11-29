@@ -371,16 +371,21 @@ void fx_frame(const Game* game, const EventList* events)
 			break;
 		}
 		case EVENT_EXPLOSION: {
-			// Flash exactly the cells that broke (bit (dr+1)*3 + (dc+1)).
-			int row, col;
+			// Flash exactly the cells that broke (bit EXPLOSION_BIT(dr, dc)); a
+			// bigger explosion (stacked fire) throws more particles.
+			int row, col, reach = 1;
 			if (brick_at(e->x, e->y, &row, &col))
-				for (int bit = 0; bit < 9; bit++) {
-					int r = row + bit / 3 - 1;
-					int c = col + bit % 3 - 1;
-					if ((e->data & (1u << bit)) && r >= 0 && r < BRICK_ROWS && c >= 0 && c < BRICK_COLS)
-						brick_flash[r][c] = FX_FLASH_FRAMES;
-				}
-			burst(e->x, e->y, FX_EXPLOSION_PARTICLES);
+				for (int dr = -EXPLOSION_REACH; dr <= EXPLOSION_REACH; dr++)
+					for (int dc = -EXPLOSION_REACH; dc <= EXPLOSION_REACH; dc++) {
+						int r = row + dr, c = col + dc;
+						if (!(e->data & ((uint64_t)1 << EXPLOSION_BIT(dr, dc))))
+							continue;
+						if (dr * dr > reach * reach) reach = dr < 0 ? -dr : dr;
+						if (dc * dc > reach * reach) reach = dc < 0 ? -dc : dc;
+						if (r >= 0 && r < BRICK_ROWS && c >= 0 && c < BRICK_COLS)
+							brick_flash[r][c] = FX_FLASH_FRAMES;
+					}
+			burst(e->x, e->y, FX_EXPLOSION_PARTICLES + 8 * (reach - 1));
 			if (!reduce_flashing)
 				shake_timer = FX_SHAKE_FRAMES;
 			break;

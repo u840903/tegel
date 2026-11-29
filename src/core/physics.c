@@ -193,17 +193,19 @@ static void break_brick(Game* game, int row, int col, EventList* events)
 	events_push(events, EVENT_BRICK_BROKEN, brick_center_x(col), brick_center_y(row));
 }
 
-void explode(Game* game, int row, int col, EventList* events)
+void explode(Game* game, int row, int col, int reach, EventList* events)
 {
-	uint16_t cells = 0;
-	for (int dr = -1; dr <= 1; dr++) {
-		for (int dc = -1; dc <= 1; dc++) {
+	if (reach < 1) reach = 1;
+	if (reach > EXPLOSION_REACH) reach = EXPLOSION_REACH;
+	uint64_t cells = 0;
+	for (int dr = -reach; dr <= reach; dr++) {
+		for (int dc = -reach; dc <= reach; dc++) {
 			int r = row + dr;
 			int c = col + dc;
 			if (r < 0 || r >= BRICK_ROWS || c < 0 || c >= BRICK_COLS || !game->bricks[r][c].alive)
 				continue;
 			break_brick_silent(game, r, c);
-			cells |= (uint16_t)(1u << ((dr + 1) * 3 + (dc + 1)));
+			cells |= (uint64_t)1 << EXPLOSION_BIT(dr, dc);
 		}
 	}
 	events_push_data(events, EVENT_EXPLOSION, brick_center_x(col), brick_center_y(row), cells);
@@ -236,7 +238,7 @@ static void collide_bricks(Game* game, Ball* ball, bool* flipped_x, bool* flippe
 				continue;
 
 			if (ball->fire)
-				explode(game, row, col, events);
+				explode(game, row, col, ball->fire, events);
 			else
 				break_brick(game, row, col, events);
 			if (ball->unstoppable)
@@ -397,7 +399,9 @@ bool ball_step(Game* game, int i, EventList* events)
 		                         game->paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H)) {
 			bounce_off_paddle(ball, &game->paddle, game->speed, events);
 			// The trip ends; the ball takes waiting charges for the next one.
-			ball->fire = take_charge(&game->powers.fire_charges);
+			// The ball takes all the fire stacked on the paddle.
+			ball->fire = (uint8_t)game->powers.fire_level;
+			game->powers.fire_level = 0;
 			ball->unstoppable = take_charge(&game->powers.unstoppable_charges);
 		}
 

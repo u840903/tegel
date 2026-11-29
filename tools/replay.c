@@ -77,7 +77,7 @@ static void print_state(const Game* g, uint32_t frame)
 		printf("ball %d: x %.3f y %.3f vx %.4f vy %.4f%s%s\n", i, (double)g->balls[i].x,
 		       (double)g->balls[i].y, (double)g->balls[i].vx, (double)g->balls[i].vy,
 		       g->balls[i].fire ? " fire" : "", g->balls[i].unstoppable ? " unstoppable" : "");
-	printf("powers: fire charges %d, unstoppable charges %d, laser frames %d, laser pairs %d\n", g->powers.fire_charges,
+	printf("powers: fire level %d, unstoppable charges %d, laser frames %d, laser pairs %d\n", g->powers.fire_level,
 	       g->powers.unstoppable_charges, g->powers.laser_frames, g->powers.laser_pairs);
 	for (int i = 0; i < MAX_SHOTS; i++)
 		if (g->powers.shots[i].active)
@@ -162,7 +162,7 @@ int main(int argc, char** argv)
 			if (e->type == EVENT_CAPSULE_CAUGHT)
 				printf(", %s", power_name((uint8_t)e->data));
 			if (e->type == EVENT_EXPLOSION)
-				printf(", %d bricks", __builtin_popcount(e->data));
+				printf(", %d bricks", __builtin_popcountll(e->data));
 			putchar('\n');
 		}
 		if (events.dropped > 0) {
