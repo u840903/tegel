@@ -2,7 +2,7 @@
 
 * **Author:** u840903
 * **Date:** 2026-11-29
-* **Status:** Brainstorm. Reviewed by six independent reviewers (design, codebase details, zoom-out, comprehension, implementation readiness, structure). The key decisions at the end are still open.
+* **Status:** Brainstorm, reviewed by six independent reviewers (design, codebase details, zoom-out, comprehension, implementation readiness, structure). The author settled the open decisions (see the end).
 
 ## Overview
 
@@ -173,9 +173,9 @@ Decided:
 * Stress is silent.
 * Tuning happens on a debug test screen in the Simulator, with a final check on the device.
 
-Open, for the author:
+Decided after the review (2026-11-29):
 
-1. **Real-time or rendered at start-up** (§3). The biggest simplification on offer.
-2. **Klatt-style or SAM-style synthesizer** (§4).
-3. **Rules for close catches** (§6): accept the reviewers' proposal, or keep "newest wins".
-4. **Order:** speech before or after Laser (M10).
+1. **Rendered at start-up.** The synthesizer code renders each word once at start-up into memory, and the SDK's sample player plays it. Nothing is recorded or shipped as a file. Zero cost during play and no audio-thread code. The test screen re-renders after each change. Stress can stay silent.
+2. **The pinball "MULTIBAAALL" announcer.** The textbook formant synthesizer (Klatt-style resonators, clearer than the SAM style), voiced as an announcer: low pitch, a long stretched BALL with a falling pitch, and an echo. Cost doesn't matter because it is rendered in advance. It still sounds synthesized, which suits the 80s robot character.
+3. **Close catches:** a repeat of the word that is playing is ignored; a different word cuts in with a short fade; U and L catches stay silent. (Proposed to the author; to be confirmed by ear.)
+4. **Order:** speech comes before Laser (M10).
