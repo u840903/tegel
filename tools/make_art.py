@@ -237,7 +237,7 @@ def make_banners(glyphs):
     for word in words:
         text = Image.new("RGBA", (400, 32), CLEAR)
         x0 = (400 - word_width(word, 3)) // 2
-        draw_word(text, word, x0, 4, 3, glyphs)
+        draw_word(text, word, x0, 5, 3, glyphs)   # letters fill rows 5-25: centred in the band
         for k in range(BANNER_FRAMES):
             # The glow enters at the left screen edge and leaves at the right.
             c = -reach + span * k / (BANNER_SWEEP - 1)
