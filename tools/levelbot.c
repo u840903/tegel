@@ -1,6 +1,6 @@
 // Level playtest bot: plays every level with the real core on the Mac and
 // prints how long each level takes, how many balls a player loses, how long the
-// last 5 bricks take, which cells tend to be the last ones, and how far a
+// last 5 bricks take, the time bonus, which cells tend to be the last ones, and how far a
 // 3-life game gets. `make levelbot`. Results are a guide, not a verdict: the
 // bot never aims at a brick, so its endings are slower than a person's.
 #include <math.h>
@@ -46,6 +46,7 @@ typedef struct {
 	int balls_lost;
 	int tail_frames;   // Play frames with 5 bricks or fewer left
 	int level;         // full game: the last level reached
+	int bonus;         // time bonus at the level clear (full game: all levels)
 } Result;
 
 static int heat[MAX_LEVELS][BRICK_ROWS][BRICK_COLS];   // last-3-bricks time per cell
@@ -151,6 +152,8 @@ static Result play(int level, int carry_broken, const Skill* skill, bool full)
 				for (int col = 0; col < BRICK_COLS; col++)
 					if (g.bricks[row][col].alive)
 						heat[level][row][col]++;
+		if (g.state == STATE_LEVEL_CLEAR && g.state_timer == 0)
+			r.bonus += g.time_bonus;
 		if (!full && g.state == STATE_LEVEL_CLEAR) {
 			r.cleared = true;
 			r.frames = f;
@@ -193,24 +196,26 @@ int main(void)
 		const Skill* sk = &SKILLS[k];
 		printf("\n%s bot (aim error up to %d px, paddle %d px/frame)\n", sk->name, (int)sk->noise, (int)sk->max_px);
 		for (int l = 0; l < LEVEL_COUNT; l++) {
-			int times[RUNS], lost[RUNS], tails[RUNS], cleared = 0;
+			int times[RUNS], lost[RUNS], tails[RUNS], bonus[RUNS], cleared = 0;
 			for (int n = 0; n < RUNS; n++) {
 				rng = (unsigned)(n * 7919 + l * 104729 + k * 13 + 1);
 				Result r = play(l, carry[l], sk, false);
 				times[n] = r.frames / 50;
 				lost[n] = r.balls_lost;
 				tails[n] = r.tail_frames / 50;
+				bonus[n] = r.bonus;
 				cleared += r.cleared;
 			}
 			qsort(times, RUNS, sizeof(int), cmp_int);
 			qsort(lost, RUNS, sizeof(int), cmp_int);
 			qsort(tails, RUNS, sizeof(int), cmp_int);
+			qsort(bonus, RUNS, sizeof(int), cmp_int);
 			float speed = BALL_SPEED_START + (float)(carry[l] / BALL_SPEED_STEP_BRICKS) * BALL_SPEED_STEP;
 			if (speed > BALL_SPEED_MAX) speed = BALL_SPEED_MAX;
-			printf("  %-8s %3d bricks, start speed %d.%02d: cleared %3d/%d, time %3d/%3d, balls lost %d/%d, last 5 bricks %2d/%3d\n",
-			       LEVELS[l]->name, bricks_in(l), (int)speed, (int)(speed * 100.0f) % 100, cleared, RUNS,
+			printf("  %-8s %3d bricks, %3d s clock, start speed %d.%02d: cleared %3d/%d, time %3d/%3d, balls lost %d/%d, last 5 bricks %2d/%3d, time bonus %4d (10th pct %4d, 90th %4d)\n",
+			       LEVELS[l]->name, bricks_in(l), LEVELS[l]->seconds, (int)speed, (int)(speed * 100.0f) % 100, cleared, RUNS,
 			       times[RUNS / 2], times[RUNS * 9 / 10], lost[RUNS / 2], lost[RUNS * 9 / 10],
-			       tails[RUNS / 2], tails[RUNS * 9 / 10]);
+			       tails[RUNS / 2], tails[RUNS * 9 / 10], bonus[RUNS / 2], bonus[RUNS / 10], bonus[RUNS * 9 / 10]);
 		}
 	}
 

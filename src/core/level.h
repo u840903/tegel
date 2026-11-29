@@ -9,6 +9,7 @@
 typedef struct {
 	const char* name;
 	const char* rows[BRICK_ROWS];
+	int seconds;          // the level clock, 1..LEVEL_SECONDS_MAX
 } Level;
 
 typedef struct {
@@ -20,7 +21,8 @@ typedef struct {
 // Check a level's shape and symbols. Returns false and fills *error on the first problem.
 bool level_check(const Level* level, LevelError* error);
 
-// Fill the game's brick grid from a level. The level must pass level_check.
+// Fill the game's brick grid from a level and set the level clock. The level
+// must pass level_check.
 void level_load(const Level* level, Game* game);
 
 #endif

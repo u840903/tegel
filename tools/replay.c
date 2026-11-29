@@ -87,6 +87,7 @@ static void print_state(const Game* g, uint32_t frame)
 			printf("capsule %d: %s at x %.1f y %.1f\n", i, power_name(g->capsules[i].power),
 			       (double)g->capsules[i].x, (double)g->capsules[i].y);
 	printf("bricks left %d, broken %d\n", g->bricks_left, g->bricks_broken);
+	printf("clock %d frames left, last time bonus %d\n", g->time_frames, g->time_bonus);
 	for (int r = 0; r < BRICK_ROWS; r++) {
 		printf("  ");
 		for (int c = 0; c < BRICK_COLS; c++)

@@ -170,13 +170,17 @@ static void test_clearing_all_bricks_wins(void)
 	int score_before = g.score;
 	g.bricks_broken = 55;
 	g.lives = 2;
+	g.time_frames = 80 * FRAMES_PER_SECOND + 40;   // the clear takes fewer than 40 frames
 	clear_level(&g, &ev);
 	CHECK(g.state == STATE_LEVEL_CLEAR);
-	CHECK(g.score == score_before + POINTS_BRICK);
+	// The time bonus: 80 whole seconds left.
+	CHECK(g.time_bonus == 80 * TIME_BONUS_PER_SECOND);
+	CHECK(g.score == score_before + POINTS_BRICK + 80 * TIME_BONUS_PER_SECOND);
 	for (int i = 0; i < LEVEL_CLEAR_FRAMES; i++)
 		step(&g, no_input(), &ev);
 	CHECK(g.state == STATE_SERVE);
 	CHECK(g.level == 1);
+	CHECK(g.time_frames == LEVELS[1]->seconds * FRAMES_PER_SECOND);   // a full clock
 	CHECK(g.lives == 2);
 	CHECK(g.bricks_broken == 56);
 	CHECK(g.speed == BALL_SPEED_START + 5.0f * BALL_SPEED_STEP);
@@ -189,6 +193,7 @@ static void test_clearing_all_bricks_wins(void)
 	step(&g, press_a(), &ev);
 	CHECK(g.state == STATE_PLAY);
 	g.level = LEVEL_COUNT - 1;
+	g.time_frames = 0;   // out of time: no bonus
 	score_before = g.score;
 	clear_level(&g, &ev);
 	CHECK(g.state == STATE_LEVEL_CLEAR);
@@ -198,7 +203,68 @@ static void test_clearing_all_bricks_wins(void)
 	}
 	CHECK(g.state == STATE_WIN);
 	CHECK(ended == 1);
+	CHECK(g.time_bonus == 0);
 	CHECK(g.score == score_before + POINTS_BRICK + 2 * LIFE_BONUS);
+}
+
+static void test_level_clock(void)
+{
+	Game g;
+	EventList ev = { 0 };
+	Settings s = default_settings();
+	game_init(&g, 0, &s, 0);
+	step(&g, press_a(), &ev);   // Serve
+	int full = LEVELS[0]->seconds * FRAMES_PER_SECOND;
+	CHECK(g.time_frames == full);
+
+	// It doesn't run in Serve.
+	for (int i = 0; i < 30; i++)
+		step(&g, no_input(), &ev);
+	CHECK(g.time_frames == full);
+
+	// It runs one per Play frame.
+	step(&g, press_a(), &ev);   // launch: the first Play frame comes next
+	for (int i = 0; i < 10; i++) {
+		g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
+		step(&g, no_input(), &ev);
+	}
+	CHECK(g.time_frames == full - 10);
+
+	// Paused: it stops.
+	step(&g, docked(), &ev);
+	for (int i = 0; i < 20; i++)
+		step(&g, docked(), &ev);
+	CHECK(g.time_frames == full - 10);
+	step(&g, no_input(), &ev);
+
+	// A lost ball neither resets nor runs it while the box is up, and the
+	// next serve keeps it.
+	g.balls[0].y = SCREEN_H + 10.0f;
+	g.balls[0].vy = 1.0f;
+	step(&g, no_input(), &ev);
+	CHECK(g.state == STATE_LIFE_LOST);
+	int left = g.time_frames;
+	for (int i = 0; i < 200 && g.state != STATE_SERVE; i++)
+		step(&g, no_input(), &ev);
+	CHECK(g.state == STATE_SERVE);
+	CHECK(g.time_frames == left);
+
+	// At 0 it stops, and play goes on.
+	step(&g, press_a(), &ev);
+	g.time_frames = 1;
+	for (int i = 0; i < 5; i++) {
+		g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
+		step(&g, no_input(), &ev);
+	}
+	CHECK(g.time_frames == 0);
+	CHECK(g.state == STATE_PLAY);
+	CHECK(g.lives == START_LIVES - 1);
+
+	// A new game starts with a full clock and no bonus.
+	g.time_bonus = 123;
+	game_new(&g, &s);
+	CHECK(g.time_frames == full);
+	CHECK(g.time_bonus == 0);
 }
 
 static void test_docking_pauses_serve_and_play_only(void)
@@ -826,6 +892,7 @@ void test_game(void)
 	test_lost_ball_costs_a_life();
 	test_game_over_after_last_life();
 	test_clearing_all_bricks_wins();
+	test_level_clock();
 	test_docking_pauses_serve_and_play_only();
 	test_speed_rises_and_survives_life_loss();
 	test_fast_start();

@@ -129,6 +129,9 @@ typedef struct {
 	Capsule capsules[MAX_CAPSULES];   // slots; any number may fall at once
 	Powers powers;
 
+	int time_frames;            // level clock: Play frames left, stops at 0
+	int time_bonus;             // points from the clock at the last level clear
+
 	int score;
 	int high_score;
 	bool new_high_score;

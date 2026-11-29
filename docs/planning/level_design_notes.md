@@ -60,6 +60,10 @@ So the steps are even: each level loses the weaker bots about one more ball than
 
 **The last bricks take about 30 s in every level,** about a quarter of the level's time. They are almost always in the top corners, against the side walls. I tried side gutters on Level 3 (opening columns 0 and 15), as the sources suggest. The ending got no shorter, so the gutters were not kept. The bot never aims at a brick, so a person will finish faster, and Laser is made for exactly this. Worth asking the author after playing.
 
+## Time bonus (added after)
+
+Each level got a clock: 180, 200 and 220 seconds. Seconds left at the clear score 10 each. With `make levelbot`, the median bonus is 700–870 per level for every bot, and 9 runs in 10 finish with time left. So the clock rewards speed but rarely runs out. If the author wants it to bite, the clocks can be shortened in the level files.
+
 ## Open questions for the author
 
 1.  **Is the speed carry-over right?** Level 2 starts almost at top speed and Level 3 at top speed. The other way is to reset the speed at each level's start, and make later levels start a step higher.
