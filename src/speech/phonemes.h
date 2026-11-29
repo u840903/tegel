@@ -15,7 +15,8 @@ typedef struct {
 	int bw1, bw2, bw3;      // formant widths (Hz)
 	int voice;              // buzz level (percent)
 	int hiss;               // hiss level (percent)
-	int hiss_hz, hiss_bw;   // the hiss band (Hz); 0 when hiss is 0
+	int hiss_hz, hiss_bw;   // the hiss band (Hz). hiss_hz 0 with hiss > 0: the bypass, flat
+	                        // noise with no band (Klatt's AB path, as for F); hiss_bw is then 0
 	int ms;                 // normal length
 	int closure_ms;         // stops only: silence at the start of the step, inside its length
 } Phoneme;

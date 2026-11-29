@@ -30,8 +30,10 @@ static void test_phoneme_data(void)
 			CHECK(p->closure_ms > 0 && p->closure_ms < p->ms);
 		else
 			CHECK(p->closure_ms == 0);
-		if (p->hiss > 0)
+		if (p->hiss > 0 && p->hiss_hz != 0)
 			CHECK(p->hiss_hz >= 500 && p->hiss_hz <= 9000 && p->hiss_bw > 0);
+		if (p->hiss > 0 && p->hiss_hz == 0)
+			CHECK(p->hiss_bw == 0);   // the bypass: flat noise
 	}
 }
 
@@ -131,10 +133,10 @@ static void test_lengths(void)
 	voice_default(&v);
 	bool cut;
 	CHECK(speech_word_length(SPEECH_MULTIBALL, &v) == 36533);
-	CHECK(speech_word_length(SPEECH_FIREBALL, &v) == 35717);
+	CHECK(speech_word_length(SPEECH_FIREBALL, &v) == 33512);
 	CHECK(render(SPEECH_MULTIBALL, &v, buf_a, &cut) == 36533);
 	CHECK(!cut);
-	CHECK(render(SPEECH_FIREBALL, &v, buf_a, &cut) == 35717);
+	CHECK(render(SPEECH_FIREBALL, &v, buf_a, &cut) == 33512);
 	CHECK(!cut);
 	// Both words, without their tails, fit in 1.8 s.
 	CHECK(36533 - 8599 <= SPEECH_RATE * 18 / 10);

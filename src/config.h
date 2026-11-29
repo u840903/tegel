@@ -106,6 +106,10 @@
 #define SPEECH_PULSE_PCT    10      // pulse width, percent of the pitch period
 #define SPEECH_B_RISE_MS    20      // the voice's rise after B's silence
 #define SPEECH_T_BURST_MS   15      // T's burst of hiss
+#define SPEECH_HISS_GLIDE_MS 10     // hiss fades between steps this fast (formants glide slower)
+#define SPEECH_VOICE_SMOOTH_MS 4    // the voice level never jumps: it follows its target this fast (no clicks)
+#define SPEECH_HISS_SMOOTH_MS 15    // the same for the hiss: a fricative fades in instead of starting hard
+#define SPEECH_END_FADE_MS  40      // the voice fades out over the word's last ms, before the echo tail
 #define SPEECH_MIN_BW_HZ    40      // filter widths at least this
 #define SPEECH_MAX_F_PCT    45      // filter frequencies at most this percent of SPEECH_RATE
 #define SPEECH_ECHO_TAIL    3       // the buffer continues for this many echo delays after the word
@@ -121,7 +125,7 @@
 #define VOICE_STRETCH_PCT   180
 #define VOICE_HISS_PCT      100
 #define VOICE_GAP_MS        40
-#define VOICE_ECHO_PCT      35
+#define VOICE_ECHO_PCT      25
 #define VOICE_ECHO_MS       130
 
 // Pool sizes

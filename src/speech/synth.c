@@ -197,6 +197,7 @@ static void generate(int count, int word_len, int end, const Voice* v)
 	const int glide = ms_to_samples(v->value[VP_GLIDE]);
 	const int rise = ms_to_samples(SPEECH_B_RISE_MS);
 	const int burst = ms_to_samples(SPEECH_T_BURST_MS);
+	const int hiss_glide = ms_to_samples(SPEECH_HISS_GLIDE_MS);
 
 	Resonator formant[3];
 	Resonator presence;
@@ -207,19 +208,36 @@ static void generate(int count, int word_len, int end, const Voice* v)
 	resonator_set(&presence, (float)SPEECH_PRESENCE_HZ, (float)SPEECH_PRESENCE_BW);
 	noise_state = SPEECH_NOISE_SEED;
 
+	// The voice and hiss levels follow their targets through one-pole
+	// smoothers, so switching a sound on or off never makes a click.
+	const float voice_k = 1.0f - expf(-1000.0f / (fs * (float)SPEECH_VOICE_SMOOTH_MS));
+	const float hiss_k = 1.0f - expf(-1000.0f / (fs * (float)SPEECH_HISS_SMOOTH_MS));
+	float voice_level = 0.0f;
+	float hiss_level = 0.0f;
+	const int end_fade = ms_to_samples(SPEECH_END_FADE_MS);
+
 	float phase = 0.0f;
 	// The hiss band before any step with hiss: unused while the hiss level is 0.
 	float band_hz = 4000.0f;
 	float band_bw = 2000.0f;
+	bool bypass = false;      // flat noise with no band (F)
+	float last_noise = 0.0f;
 
 	for (int si = 0; si < count; si++) {
 		const Segment* g = &timeline[si];
 		const Segment* prev = si > 0 ? &timeline[si - 1] : g;
 		if (g->has_hiss) {
-			band_hz = g->hiss_hz;
-			band_bw = g->hiss_bw;
+			bypass = g->hiss_hz <= 0.0f;
+			if (!bypass) {
+				band_hz = g->hiss_hz;
+				band_bw = g->hiss_bw;
+			}
 		}
 		const int glide_len = glide < g->len ? glide : g->len;
+		const int hiss_glide_len = hiss_glide < g->len ? hiss_glide : g->len;
+		// The hiss starts from where the previous step's hiss ended: a T's
+		// burst is over by then, so after a T it starts from 0.
+		const float hiss_from = prev->stop_hissed ? 0.0f : prev->hiss;
 
 		for (int t = 0; t < g->len; t++) {
 			const int i = g->start + t;
@@ -252,8 +270,15 @@ static void generate(int count, int word_len, int end, const Voice* v)
 						hiss_gate = 0.0f;
 				}
 			}
-			const float voice = lerp(prev->voice, g->voice, gt) * voice_gate;
-			const float hiss = lerp(prev->hiss, g->hiss, gt) * hiss_gate;
+			float end_gain = 1.0f;
+			if (end_fade > 0 && word_len - i < end_fade)
+				end_gain = (float)(word_len - i) / (float)end_fade;
+			voice_level += (lerp(prev->voice, g->voice, gt) * voice_gate * end_gain - voice_level) * voice_k;
+			const float voice = voice_level;
+			const float ht = (si == 0 || hiss_glide_len == 0 || t >= hiss_glide_len) ? 1.0f
+			                 : (float)t / (float)hiss_glide_len;
+			hiss_level += (lerp(hiss_from, g->hiss, ht) * hiss_gate * end_gain - hiss_level) * hiss_k;
+			const float hiss = hiss_level;
 
 			// Pitch: a straight line across the step, times the fall over the word.
 			const float step_t = si == 0 ? 1.0f : (float)t / (float)g->len;
@@ -272,7 +297,11 @@ static void generate(int count, int word_len, int end, const Voice* v)
 			for (int k = 0; k < 3; k++)
 				voiced = resonator_run(&formant[k], voiced);
 			voiced = resonator_run(&presence, voiced);
-			const float hissed = resonator_run(&hiss_filter, noise() * hiss);
+			// The bypass is white noise tilted up 6 dB per octave by a first
+			// difference: no peak, more air than rumble.
+			const float n = noise();
+			const float hissed = bypass ? (n - last_noise) * 0.5f * hiss : resonator_run(&hiss_filter, n * hiss);
+			last_noise = n;
 
 			work[i] = voiced + hissed;
 		}
