@@ -196,6 +196,7 @@ When the paddle catches capsules, each one is applied in capsule-slot order. The
 *   **Multiball:** as today, except for the copies' effects (§3). Every ball splits into three, up to 9 balls. At 9 balls, a catch gives 100 points.
 *   **Fire:** the paddle gains one fire charge, up to 3. At 3 charges a catch gives 100 points. Level 1 has only 2 `F` bricks, so 3 is a safety limit for later levels.
 *   **Unstoppable:** the same, with Unstoppable charges.
+*   **One kind on the paddle.** Catching Unstoppable removes any waiting fire charges, and catching Fire removes any waiting Unstoppable charges (the author's change after M9, 2026-11-29). So in normal play a ball no longer gets both; burning with Unstoppable remains only in Stress, as its worst case.
 *   **Laser:** the laser time is set to 10 seconds, whether or not Laser was already active.
 
 ### 3. Handing an effect to a ball

@@ -605,17 +605,26 @@ static void test_unstoppable_charges(void)
 	start_and_launch(&g, &ev);
 	g.balls[0] = (Ball){ 200.0f, 150.0f, 0.0f, -g.speed, false, false };
 
-	// A T catch adds a Unstoppable charge; fire and Unstoppable are separate.
+	// The paddle holds one kind: a U catch replaces fire charges, and an F
+	// catch replaces Unstoppable charges.
+	put_capsule_on_paddle(&g, 0, POWER_FIRE);
+	step(&g, no_input(), &ev);
+	put_capsule_on_paddle(&g, 0, POWER_FIRE);
+	step(&g, no_input(), &ev);
+	CHECK(g.powers.fire_charges == 2);
 	put_capsule_on_paddle(&g, 0, POWER_UNSTOPPABLE);
 	step(&g, no_input(), &ev);
 	CHECK(g.powers.unstoppable_charges == 1 && g.powers.fire_charges == 0);
 	put_capsule_on_paddle(&g, 0, POWER_FIRE);
 	step(&g, no_input(), &ev);
+	CHECK(g.powers.fire_charges == 1 && g.powers.unstoppable_charges == 0);
+	put_capsule_on_paddle(&g, 0, POWER_UNSTOPPABLE);
+	step(&g, no_input(), &ev);
 
-	// One ball takes both.
+	// The next ball takes the Unstoppable charge only.
 	ball_onto_paddle(&g, 0);
 	step(&g, no_input(), &ev);
-	CHECK(g.balls[0].unstoppable && g.balls[0].fire);
+	CHECK(g.balls[0].unstoppable && !g.balls[0].fire);
 	CHECK(g.powers.unstoppable_charges == 0 && g.powers.fire_charges == 0);
 
 	// Split copies don't get Unstoppable.

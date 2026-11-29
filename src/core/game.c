@@ -155,7 +155,7 @@ static void add_charge(Game* game, int* charges)
 
 // Apply each capsule caught this frame, in slot order. Multiball splits every
 // ball, or gives points at the ball cap. Fireball and Unstoppable add a charge to the
-// paddle, or give points at MAX_CHARGES. Laser only sends the catch event until
+// paddle, replacing any charges of the other kind, or give points at MAX_CHARGES. Laser only sends the catch event until
 // its own milestone (docs/designs/powerups.md).
 static void catch_capsules(Game* game, EventList* events)
 {
@@ -168,10 +168,13 @@ static void catch_capsules(Game* game, EventList* events)
 			if (!game_spawn_multiball(game) && game->ball_count >= MAX_BALLS)
 				game->score += POWER_CAP_POINTS;   // already at the ball cap
 			break;
+		// The paddle holds one kind of charge: a new kind replaces the other.
 		case POWER_FIRE:
+			game->powers.unstoppable_charges = 0;
 			add_charge(game, &game->powers.fire_charges);
 			break;
 		case POWER_UNSTOPPABLE:
+			game->powers.fire_charges = 0;
 			add_charge(game, &game->powers.unstoppable_charges);
 			break;
 		default:

@@ -17,7 +17,7 @@ Turn the crank to move the paddle. Break the bricks. Catch a falling capsule and
 - **Capsules:** a white brick drops a capsule. You see what it holds only when it falls:
   - **M (multiball):** every ball splits into three. With nine balls in play, it gives 100 points instead.
   - **F (Fireball):** the paddle catches fire and keeps a charge (up to 3; more charges, bigger flames). The next ball to bounce off the paddle burns until it comes back, and every brick it hits explodes with the bricks around it.
-  - **U (Unstoppable):** the paddle keeps a charge (up to 3; chevrons rise at its ends). The next ball to bounce off the paddle smashes straight through the bricks without bouncing, until it comes back. With Fireball too, it cuts a path of explosions.
+  - **U (Unstoppable):** the paddle keeps a charge (up to 3; chevrons rise at its ends). The next ball to bounce off the paddle smashes straight through the bricks without bouncing, until it comes back. Catching U puts out a burning paddle, and catching F replaces Unstoppable: the paddle holds one kind at a time.
   - **L (Laser):** coming; for now catching it does nothing.
 - You lose a life only when the last ball is gone. The best score is saved on the Playdate.
 
