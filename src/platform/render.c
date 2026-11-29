@@ -74,6 +74,8 @@ static LCDBitmap* last_brick_image[BRICK_ROWS][BRICK_COLS];   // NULL = empty ce
 static int shown_score = -1;
 static int shown_lives = -1;
 static int shown_high = -1;
+static int shown_seconds = -1;     // level clock, whole seconds left
+static int shown_time_bonus = 0;
 static GameState shown_state = STATE_TITLE;
 static bool shown_new_high = false;
 static bool screen_initialised = false;
@@ -160,6 +162,24 @@ static LCDBitmap* make_capsule_bitmap(void)
 // ---- score bar --------------------------------------------------------------
 
 enum { LIFE_SIZE = 5, LIFE_STEP = 8, MAX_LIFE_SQUARES = 10 };
+// The level clock sits right of the lives (room for 10 squares).
+enum { CLOCK_X = (int)SCREEN_W / 2 + 52 };
+
+// The clock as M:SS. The game font has no ':', so the colon is two small squares.
+enum { COLON_W = 6, COLON_DOT = 2 };
+
+static void draw_clock(int seconds, int x, int y, int font_h)
+{
+	char buf[13];
+	char sec[4] = { (char)('0' + seconds % 60 / 10), (char)('0' + seconds % 10), '\0', '\0' };
+	text_int(seconds / 60, buf);
+	draw_text(buf, x, y);
+	x += text_width(buf);
+	int dx = x + (COLON_W - COLON_DOT) / 2;
+	pd->graphics->fillRect(dx, y + font_h / 2 - COLON_DOT - 1, COLON_DOT, COLON_DOT, kColorWhite);
+	pd->graphics->fillRect(dx, y + font_h - COLON_DOT - 1, COLON_DOT, COLON_DOT, kColorWhite);
+	draw_text(sec, x + COLON_W, y);
+}
 
 static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 {
@@ -184,6 +204,9 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 	int ly = ty + (font_h - LIFE_SIZE) / 2;
 	for (int i = 0; i < lives; i++)
 		pd->graphics->fillRect(lx + i * LIFE_STEP, ly, LIFE_SIZE, LIFE_SIZE, kColorWhite);
+
+	if (shown_seconds >= 0)
+		draw_clock(shown_seconds, x + CLOCK_X, ty, font_h);
 
 	char best[24] = "";
 	text_append(best, (int)sizeof(best), "BEST ");
@@ -306,9 +329,12 @@ static void draw_screen(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 	case STATE_LIFE_LOST:
 		draw_box("BALL LOST", NULL, NULL);
 		break;
-	case STATE_LEVEL_CLEAR:
-		draw_box("LEVEL CLEAR", NULL, NULL);
+	case STATE_LEVEL_CLEAR: {
+		char bonus[32] = "TIME BONUS ";
+		text_append_int(bonus, (int)sizeof(bonus), shown_time_bonus);
+		draw_box("LEVEL CLEAR", bonus, NULL);
 		break;
+	}
 	case STATE_GAME_OVER:
 		draw_end(gameover_bitmap, "GAME OVER", score_line);
 		break;
@@ -576,10 +602,15 @@ void render_sync(const Game* game)
 
 	sync_bricks(game);
 
-	if (game->score != shown_score || game->lives != shown_lives || game->high_score != shown_high) {
+	// Whole seconds, rounded down like the time bonus: 0:00 means no bonus.
+	int seconds = game->time_frames / FRAMES_PER_SECOND;
+	if (game->score != shown_score || game->lives != shown_lives || game->high_score != shown_high ||
+	    seconds != shown_seconds || game->time_bonus != shown_time_bonus) {
 		shown_score = game->score;
 		shown_lives = game->lives;
 		shown_high = game->high_score;
+		shown_seconds = seconds;
+		shown_time_bonus = game->time_bonus;
 		pd->sprite->markDirty(scorebar_sprite);
 		if (state_has_screen(game->state))
 			pd->sprite->markDirty(screen_sprite);

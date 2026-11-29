@@ -302,6 +302,13 @@ Power-ups beyond multiball (Fireball, Unstoppable, Laser) are designed in [power
     *   an unknown symbol
 
     `level_check` is never called while the game runs.
+*   As built (2026-11-29): the symbols now include the power-up letters (see [powerups.md](powerups.md) §1). There are three levels: Level 1, Level 2 (Pillars) and Level 3 (Vault). How they were designed and playtested: [docs/planning/level_design_notes.md](../planning/level_design_notes.md). `make levelbot` plays every level with a bot on the Mac.
+*   **Level clock and time bonus** (author's request, 2026-11-29). Each level sets its clock in seconds (`Level.seconds`; Level 1: 180, Level 2: 200, Level 3: 220). `level_check` requires 1 to `LEVEL_SECONDS_MAX` (999).
+    *   The clock counts down one per Play frame (`Game.time_frames`). It doesn't run in Serve, Paused, or behind a message box. A lost ball doesn't reset it.
+    *   At 0 the clock stops, with no penalty: play goes on and the level just gives no bonus (the author's choice over a "hurry up" speed-up or losing a life).
+    *   At a level clear, each whole second left scores `TIME_BONUS_PER_SECOND` (10). The bonus is kept in `Game.time_bonus` for display. The last level gets its time bonus before the lives bonus.
+    *   The score bar shows the clock as M:SS right of the lives, rounded down like the bonus, so 0:00 means no bonus. The font has no ':', so the colon is drawn as two small squares. The LEVEL CLEAR box shows "TIME BONUS n" and now lasts 2 s (`LEVEL_CLEAR_FRAMES` 100).
+    *   Both fields are in the checksum. With these clocks, the playtest bots' median bonus is 700–870 per level, about what the level's bricks are worth.
 
 ### 10. Events and effects
 

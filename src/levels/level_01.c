@@ -23,4 +23,5 @@ const Level LEVEL_01 = {
 		"##.#F##*L##U#.##",
 		"................",
 	},
+	180,   // clock seconds
 };

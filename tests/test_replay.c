@@ -280,6 +280,14 @@ static void test_checksum_covers_powers(void)
 	CHECK(game_checksum(&t) != base);
 
 	t = g;
+	t.time_frames += 1;
+	CHECK(game_checksum(&t) != base);
+
+	t = g;
+	t.time_bonus = 10;
+	CHECK(game_checksum(&t) != base);
+
+	t = g;
 	t.powers.laser_frames = 1;
 	CHECK(game_checksum(&t) != base);
 

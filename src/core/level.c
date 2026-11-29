@@ -49,12 +49,15 @@ bool level_check(const Level* level, LevelError* error)
 		if (col < BRICK_COLS)
 			return set_error(error, row, col, "row too short");
 	}
+	if (level->seconds < 1 || level->seconds > LEVEL_SECONDS_MAX)
+		return set_error(error, -1, -1, "clock seconds out of range");
 
 	return true;
 }
 
 void level_load(const Level* level, Game* game)
 {
+	game->time_frames = level->seconds * FRAMES_PER_SECOND;
 	game->bricks_left = 0;
 	for (int row = 0; row < BRICK_ROWS; row++) {
 		for (int col = 0; col < BRICK_COLS; col++) {

@@ -217,6 +217,10 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 		return;
 	}
 
+	// The level clock counts Play frames only, and stops at 0.
+	if (game->time_frames > 0)
+		game->time_frames--;
+
 	if (stress) {
 		// Stress tops up: every ball burns with Unstoppable, the charges and
 		// the laser time are full, and A is pressed (below).
@@ -252,6 +256,9 @@ static void step_play(Game* game, const GameInput* input, EventList* events)
 	}
 
 	if (game->bricks_left == 0) {
+		// Time bonus: whole seconds left on the clock.
+		game->time_bonus = game->time_frames / FRAMES_PER_SECOND * TIME_BONUS_PER_SECOND;
+		game->score += game->time_bonus;
 		game->ball_count = 0;
 		capsules_clear(game);
 		enter_state(game, STATE_LEVEL_CLEAR);

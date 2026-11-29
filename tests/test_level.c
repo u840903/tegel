@@ -23,7 +23,7 @@ static Level good_level(void)
 	Level l = { "test", {
 		"################", "################", "################", "################",
 		"################", "################", "################", "################",
-	} };
+	}, 120 };
 	return l;
 }
 
@@ -57,6 +57,15 @@ static void test_bad_levels_are_reported(void)
 	CHECK(!level_check(&many, &err));
 	CHECK(err.row == 1 && err.col == 0);
 	CHECK(strcmp(err.reason, "too many capsule bricks") == 0);
+
+	Level no_clock = good_level();
+	no_clock.seconds = 0;
+	CHECK(!level_check(&no_clock, &err));
+	CHECK(strcmp(err.reason, "clock seconds out of range") == 0);
+	no_clock.seconds = LEVEL_SECONDS_MAX + 1;
+	CHECK(!level_check(&no_clock, &err));
+	no_clock.seconds = LEVEL_SECONDS_MAX;
+	CHECK(level_check(&no_clock, &err));
 
 	Level missing = good_level();
 	missing.rows[7] = 0;

@@ -75,7 +75,7 @@ HOST_FLAGS = -std=c11 $(WARN) -fsanitize=address,undefined -g -Isrc
 TEST_SRC  = $(wildcard src/core/*.c src/levels/*.c src/speech/*.c tests/*.c)
 CORE_SRC  = $(wildcard src/core/*.c src/levels/*.c)
 
-.PHONY: test replay install sim fetch-rec speech-wav
+.PHONY: test replay levelbot install sim fetch-rec speech-wav
 
 test:
 	@if [ -d src/core ] && grep -rnE '\b(malloc|calloc|realloc|free|sinf|cosf|atan2f)[[:space:]]*\(' src/core; then \
@@ -97,6 +97,11 @@ speech-wav:
 	mkdir -p build/speech
 	$(HOST_CC) $(HOST_FLAGS) $(wildcard src/speech/*.c) tools/speech_wav.c -o tools/speech_wav -lm
 	./tools/speech_wav
+
+# Play every level with a bot on the Mac and print how each one went.
+levelbot:
+	$(HOST_CC) -std=c11 $(WARN) -O2 -Isrc $(CORE_SRC) tools/levelbot.c -o tools/levelbot -lm
+	./tools/levelbot
 
 # Copy the built game to a USB-connected Playdate and start it.
 install: all

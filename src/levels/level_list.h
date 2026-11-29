@@ -6,6 +6,8 @@
 #include "core/level.h"
 
 extern const Level LEVEL_01;
+extern const Level LEVEL_02;
+extern const Level LEVEL_03;
 
 extern const Level* const LEVELS[];
 extern const int LEVEL_COUNT;

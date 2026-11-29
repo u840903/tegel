@@ -66,8 +66,15 @@
 #define CAPSULE_SPEED       1.2f
 
 // State durations (frames)
+#define FRAMES_PER_SECOND   50
 #define LIFE_LOST_FRAMES    50
-#define LEVEL_CLEAR_FRAMES  50
+#define LEVEL_CLEAR_FRAMES  100   // 2 s, time to read the time bonus
+
+// Level clock: each level sets its own seconds (Level.seconds). The clock
+// counts Play frames only and stops at 0 without penalty. Seconds left at a
+// level clear score TIME_BONUS_PER_SECOND each.
+#define TIME_BONUS_PER_SECOND 10
+#define LEVEL_SECONDS_MAX   999
 
 // Effects (frames and px). See the design's polish checklist (§10).
 #define FX_FLASH_FRAMES       2     // broken brick shown as a flash

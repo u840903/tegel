@@ -9,6 +9,7 @@ Source/pdex.dll
 tests/run_tests
 tools/replay
 tools/speech_wav
+tools/levelbot
 *.dSYM
 
 # macOS
