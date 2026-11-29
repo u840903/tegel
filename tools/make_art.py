@@ -377,14 +377,6 @@ def row_of_bricks(img, y, gaps=()):
         fill(img, x, y, x + 21, y + 7, grey=True)
 
 
-def make_gameover():
-    """The row stands; the ball has dropped below it."""
-    img = Image.new("RGBA", (400, 240), BLACK)
-    row_of_bricks(img, 80)
-    img.alpha_composite(round_ball(), (197, 118))
-    save(img, "gameover.png")
-
-
 def make_title():
     """The author's title picture, unchanged."""
     out = Image.open(TITLE).convert("RGBA")
@@ -429,10 +421,10 @@ def main():
     make_banners(glyphs)
     make_lasting_banner(glyphs, "LEVEL CLEAR", "level-clear")
     make_lasting_banner(glyphs, "YOU WIN", "you-win")
+    make_lasting_banner(glyphs, "GAME OVER", "game-over")
     make_lasting_banner(glyphs, "TEGEL", "tegel", 280)   # the title: over the black left part of the picture
     make_crank_prompt()
     make_scorebar()
-    make_gameover()
     title = make_title()
     make_launcher(glyphs, title)
 

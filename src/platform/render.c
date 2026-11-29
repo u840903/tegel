@@ -53,6 +53,7 @@ static LCDBitmapTable* banner_table;
 enum { CLEAR_SWEEP_FRAMES = 16, CLEAR_TABLE_FRAMES = 2 * CLEAR_SWEEP_FRAMES + 1 };
 static LCDBitmapTable* level_clear_table;
 static LCDBitmapTable* you_win_table;   // the same layout, for YOU WIN
+static LCDBitmapTable* game_over_table; // and for GAME OVER
 static LCDBitmapTable* tegel_table;     // the same layout, 280 wide, for the title
 // All bricks live in one screen-sized bitmap shown by one opaque sprite.
 // A cell is redrawn only when it changes. (Design §14 fallback: 128 brick
@@ -81,7 +82,6 @@ static LCDBitmap* squashed_paddle_bitmap;     // placeholder squash, used withou
 static LCDBitmapTable* paddle_squash_table;    // the author's squash frames, NULL = placeholder
 // The author's full-screen art and pieces. NULL = placeholder.
 static LCDBitmap* title_bitmap;
-static LCDBitmap* gameover_bitmap;
 static LCDBitmap* scorebar_bitmap;
 static LCDBitmapTable* brick_table;          // frame 0 normal, 1 capsule brick
 static LCDBitmapTable* crank_prompt_table;   // 4 frames, shown while paused
@@ -91,8 +91,6 @@ enum { CRANK_FRAMES = 4, CRANK_FRAME_TICKS = 10, CRANK_SIZE = 64 };
 static int crank_frame;
 static int crank_ticks;
 
-// Where the text goes on the full-screen GameOver and Win art: centred below the picture.
-enum { ART_TEXT_CX = 200, ART_TEXT_Y = 150, ART_LINE_H = 18 };
 
 // Last values sent to each sprite, so sprites are only touched when something changed.
 static float last_paddle_x = -1.0f;
@@ -313,7 +311,8 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 
 static bool state_has_screen(GameState state)
 {
-	return state != STATE_SERVE && state != STATE_PLAY && state != STATE_LEVEL_CLEAR && state != STATE_WIN;
+	return state != STATE_SERVE && state != STATE_PLAY && state != STATE_LEVEL_CLEAR && state != STATE_WIN &&
+	       state != STATE_GAME_OVER;
 }
 
 // YOU WIN: the lives bonus (already in the score) counted into the score.
@@ -411,23 +410,6 @@ static void draw_pause(void)
 }
 
 
-// GameOver or Win on the author's full-screen art.
-// GameOver or Win: the full-screen art with the text below it, or the message
-// box when the art is missing.
-static void draw_end(LCDBitmap* art, const char* headline, const char* score_line)
-{
-	const char* line2 = shown_new_high ? "NEW HIGH SCORE" : score_line;
-	if (art == NULL) {
-		draw_box(headline, line2, NULL);
-		draw_press_a((int)SCREEN_W / 2, BOX_Y + 60, "");
-		return;
-	}
-	pd->graphics->drawBitmap(art, 0, 0, kBitmapUnflipped);
-	draw_text_centered(headline, ART_TEXT_CX, ART_TEXT_Y);
-	draw_text_centered(line2, ART_TEXT_CX, ART_TEXT_Y + ART_LINE_H);
-	draw_press_a(ART_TEXT_CX, ART_TEXT_Y + 2 * ART_LINE_H, "");
-}
-
 static void draw_screen(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 {
 	(void)sprite;
@@ -435,9 +417,6 @@ static void draw_screen(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 	(void)drawrect;
 
 	char buf[13];
-	char score_line[24];
-	strcpy(score_line, "SCORE ");
-	strcat(score_line, text_int(shown_score, buf));
 
 	switch (shown_state) {
 	case STATE_TITLE: {
@@ -466,9 +445,6 @@ static void draw_screen(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 		break;
 	case STATE_LIFE_LOST:
 		draw_box("BALL LOST", NULL, NULL);
-		break;
-	case STATE_GAME_OVER:
-		draw_end(gameover_bitmap, "GAME OVER", score_line);
 		break;
 	default:
 		break;
@@ -521,6 +497,7 @@ void render_init(LCDFont* game_font)
 	banner_table = art_load_table("images/banner", (POWER_KIND_COUNT - 1) * BANNER_ANIM_FRAMES);
 	level_clear_table = art_load_table("images/level-clear", CLEAR_TABLE_FRAMES);
 	you_win_table = art_load_table("images/you-win", CLEAR_TABLE_FRAMES);
+	game_over_table = art_load_table("images/game-over", CLEAR_TABLE_FRAMES);
 	tegel_table = art_load_table("images/tegel", CLEAR_TABLE_FRAMES);
 
 	brick_table = art_load_table("images/brick", 2);
@@ -561,7 +538,6 @@ void render_init(LCDFont* game_font)
 	              blit_bitmap_bytes(flash_brick_bitmap, cell_flash, (int)sizeof(cell_flash));
 
 	title_bitmap = art_load("images/title");
-	gameover_bitmap = art_load("images/gameover");
 	scorebar_bitmap = art_load("images/scorebar");
 	crank_prompt_table = art_load_table("images/crank-prompt", CRANK_FRAMES);
 
@@ -804,6 +780,41 @@ static void draw_you_win(const Game* game)
 		dirty_add((LCDRect){ 0, (int)SCREEN_W, WIN_PRESS_Y, WIN_PRESS_Y + CLEAR_TEXT_H });
 }
 
+// GAME OVER (the author's request: the old picture wasn't pretty): the same
+// kind of banner in the middle, under what is left of the bricks (which end
+// just above it), and below it the score, NEW HIGH SCORE (blinking) or the
+// best score, then PRESS A. Calm: no tally, no fireworks.
+enum { OVER_SHINE_AT = 40, OVER_PRESS_FRAMES = 60, OVER_SCORE_Y = BANNER_Y + BANNER_H + 12,
+       OVER_BEST_Y = OVER_SCORE_Y + 20, OVER_PRESS_Y = OVER_BEST_Y + 30 };
+
+static void draw_game_over(const Game* game)
+{
+	int t = game->state_timer;
+	char buf[13];
+	draw_lasting_banner(game_over_table, "GAME OVER", t, OVER_SHINE_AT, WIN_BANNER_Y);
+	if (t >= CLEAR_SWEEP_FRAMES) {
+		char score[32] = "SCORE ";
+		text_append(score, (int)sizeof(score), text_int(game->score, buf));
+		overlay_line(score, OVER_SCORE_Y);
+		if (game->new_high_score) {
+			if ((t / 10) % 2 == 0)
+				overlay_line("NEW HIGH SCORE", OVER_BEST_Y);
+			else
+				dirty_add((LCDRect){ 0, (int)SCREEN_W, OVER_BEST_Y, OVER_BEST_Y + CLEAR_TEXT_H });
+		} else {
+			char best[32] = "BEST ";
+			text_append(best, (int)sizeof(best), text_int(game->high_score, buf));
+			overlay_line(best, OVER_BEST_Y);
+		}
+	}
+	if (t >= OVER_PRESS_FRAMES && (t / 25) % 2 == 0) {
+		draw_press_a((int)SCREEN_W / 2, OVER_PRESS_Y, "");
+		dirty_add((LCDRect){ 0, (int)SCREEN_W, OVER_PRESS_Y - 2, OVER_PRESS_Y + CLEAR_TEXT_H });
+	} else if (t >= OVER_PRESS_FRAMES) {
+		dirty_add((LCDRect){ 0, (int)SCREEN_W, OVER_PRESS_Y - 2, OVER_PRESS_Y + CLEAR_TEXT_H });
+	}
+}
+
 static void draw_level_clear(const Game* game)
 {
 	// The finale's shockwave ring, at normal size (the camera has cut away).
@@ -962,8 +973,9 @@ static void camera_sync(const Game* game)
 		cam_on = false;
 	}
 
-	// The paddle is hidden in the zoom, in LEVEL CLEAR and on YOU WIN (the author's choice).
-	bool paddle_shown = !cam_on && game->state != STATE_LEVEL_CLEAR && game->state != STATE_WIN;
+	// The paddle is hidden in the zoom, in LEVEL CLEAR, on YOU WIN and GAME OVER (the author's choice).
+	bool paddle_shown = !cam_on && game->state != STATE_LEVEL_CLEAR && game->state != STATE_WIN &&
+	                    game->state != STATE_GAME_OVER;
 	if (paddle_shown != paddle_visible) {
 		pd->sprite->setVisible(paddle_sprite, paddle_shown ? 1 : 0);
 		paddle_visible = paddle_shown;
@@ -1013,11 +1025,13 @@ static void render_overlay(const Game* game)
 	}
 	if (state_has_screen(game->state))
 		return;
-	if (game->state == STATE_LEVEL_CLEAR || game->state == STATE_WIN) {
+	if (game->state == STATE_LEVEL_CLEAR || game->state == STATE_WIN || game->state == STATE_GAME_OVER) {
 		if (game->state == STATE_LEVEL_CLEAR)
 			draw_level_clear(game);
-		else
+		else if (game->state == STATE_WIN)
 			draw_you_win(game);
+		else
+			draw_game_over(game);
 		fx_draw_particles();
 		return;
 	}
@@ -1120,10 +1134,10 @@ static void draw_scorebar_direct(void)
 	}
 }
 
-// Full-screen art (the title, GameOver with art) covers the score bar.
+// Full-screen art (the title) covers the score bar.
 static bool bar_covered(const Game* game)
 {
-	return game->state == STATE_TITLE || (game->state == STATE_GAME_OVER && gameover_bitmap != NULL);
+	return game->state == STATE_TITLE;
 }
 
 void render_sync(const Game* game)
