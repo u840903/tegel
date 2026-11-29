@@ -242,14 +242,13 @@ LCDRect fx_draw_trail(int ball, LCDRect area)
 // Capsule banner: the last caught kind, shown for FX_BANNER_FRAMES.
 static int banner_kind;
 static int banner_timer;
-static bool banner_no_flash;   // Reduce Flashing was on when it started
 
-bool fx_banner(int* kind, bool* flash)
+bool fx_banner(int* kind, int* elapsed)
 {
 	if (banner_timer <= 0)
 		return false;
 	*kind = banner_kind;
-	*flash = !banner_no_flash && banner_timer > FX_BANNER_FRAMES - FX_BANNER_FLASH;
+	*elapsed = FX_BANNER_FRAMES - banner_timer;
 	return true;
 }
 
@@ -314,7 +313,6 @@ void fx_frame(const Game* game, const EventList* events)
 			if (e->data > POWER_NONE && e->data < POWER_KIND_COUNT) {
 				banner_kind = e->data;
 				banner_timer = FX_BANNER_FRAMES;
-				banner_no_flash = reduce_flashing;
 			}
 			break;
 		case EVENT_GAME_ENDED:

@@ -193,25 +193,35 @@ def make_paddle_fire():
     save(table(frames), "paddle-fire-table-48-12.png")
 
 
+BANNER_FRAMES = 16   # must match BANNER_ANIM_FRAMES in src/platform/render.c
+
+
 def make_banners(glyphs):
     """Pinball-style banners shown when a capsule is caught, one per kind in
-    PowerKind order (multiball, fire, Thru, laser), each in two looks: frame
-    2k is white text in a black band with white edges, frame 2k+1 inverted
-    (the opening flash). 400x32."""
+    PowerKind order (multiball, fire, Thru, laser). Black letters on a white
+    glow that sweeps left to right, faded with a 4x4 Bayer dither: in the first
+    frame only the first letter shows, in the last only the last. Unlit pixels
+    are transparent. BANNER_FRAMES frames per kind, 400x32 each."""
+    bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
     words = ["MULTIBALL", "FIREBALL", "THRU", "LASER"]
+    radius = 64.0                                       # glow half-width, px
     frames = []
     for word in words:
-        band = Image.new("RGBA", (400, 32), BLACK)
-        fill(band, 0, 0, 399, 1)
-        fill(band, 0, 30, 399, 31)
-        x = (400 - word_width(word, 3)) // 2
-        draw_word(band, word, x, 4, 3, glyphs)
-        inv = Image.new("RGBA", (400, 32), BLACK)
-        for yy in range(32):
-            for xx in range(400):
-                r = band.getpixel((xx, yy))[0]
-                inv.putpixel((xx, yy), BLACK if r >= 128 else WHITE)
-        frames += [band, inv]
+        text = Image.new("RGBA", (400, 32), CLEAR)
+        x0 = (400 - word_width(word, 3)) // 2
+        x1 = x0 + word_width(word, 3)
+        draw_word(text, word, x0, 4, 3, glyphs)
+        for k in range(BANNER_FRAMES):
+            c = x0 + 12 + (x1 - x0 - 24) * k / (BANNER_FRAMES - 1)   # glow centre
+            f = Image.new("RGBA", (400, 32), CLEAR)
+            for y in range(32):
+                for x in range(400):
+                    light = 1.0 - abs(x - c) / radius
+                    if light <= (bayer[y % 4][x % 4] + 0.5) / 16.0:
+                        continue
+                    lit_text = text.getpixel((x, y))[3] > 0
+                    f.putpixel((x, y), BLACK if lit_text else WHITE)
+            frames.append(f)
     save(table(frames), "banner-table-400-32.png")
 
 def rounded_bar(y0, y1):

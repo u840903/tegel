@@ -25,7 +25,7 @@ static LCDBitmap* ball_bitmaps[4];
 // frame. NULL = no flames (the art is missing).
 static LCDBitmapTable* paddle_fire_table;
 static int fire_tick;
-// Capsule banners: frame (kind - 1) * 2, + 1 for the inverted flash. NULL = none.
+// Capsule banners: BANNER_ANIM_FRAMES sweep frames per kind. NULL = none.
 static LCDBitmapTable* banner_table;
 // All bricks live in one screen-sized bitmap shown by one opaque sprite.
 // A cell is redrawn only when it changes. (Design §14 fallback: 128 brick
@@ -357,7 +357,7 @@ void render_init(LCDFont* game_font)
 	for (int k = 0; k < 4; k++)
 		ball_bitmaps[k] = ball_table != NULL ? pd->graphics->getTableBitmap(ball_table, k) : plain_ball;
 	paddle_fire_table = art_load_table("images/paddle-fire", MAX_CHARGES * 3);
-	banner_table = art_load_table("images/banner", (POWER_KIND_COUNT - 1) * 2);
+	banner_table = art_load_table("images/banner", (POWER_KIND_COUNT - 1) * BANNER_ANIM_FRAMES);
 
 	brick_table = art_load_table("images/brick", 2);
 	if (brick_table != NULL) {
@@ -453,7 +453,9 @@ static void sync_paddle(const Game* game)
 // the device (see the design, §10). The overlay shows only while no message
 // box or full-screen art is up.
 // Flames rise from the paddle while fire charges wait; more charges, taller flames.
-enum { FIRE_W = 48, FIRE_H = 12, BANNER_W = 400, BANNER_H = 32, BANNER_Y = 150 };
+enum { FIRE_W = 48, FIRE_H = 12 };
+// BANNER_ANIM_FRAMES must match BANNER_FRAMES in tools/make_art.py.
+enum { BANNER_W = 400, BANNER_H = 32, BANNER_Y = 150, BANNER_ANIM_FRAMES = 16 };
 
 static void draw_paddle_fire(const Game* game)
 {
@@ -474,11 +476,11 @@ static void draw_paddle_fire(const Game* game)
 // The capsule banner, drawn under the moving objects so balls stay visible.
 static void draw_banner(void)
 {
-	int kind;
-	bool flash;
-	if (banner_table == NULL || !fx_banner(&kind, &flash))
+	int kind, elapsed;
+	if (banner_table == NULL || !fx_banner(&kind, &elapsed))
 		return;
-	LCDBitmap* image = pd->graphics->getTableBitmap(banner_table, (kind - 1) * 2 + (flash ? 1 : 0));
+	int frame = elapsed * BANNER_ANIM_FRAMES / FX_BANNER_FRAMES;
+	LCDBitmap* image = pd->graphics->getTableBitmap(banner_table, (kind - 1) * BANNER_ANIM_FRAMES + frame);
 	pd->graphics->drawBitmap(image, 0, BANNER_Y, kBitmapUnflipped);
 	pd->sprite->addDirtyRect((LCDRect){ 0, BANNER_W, BANNER_Y, BANNER_Y + BANNER_H });
 }
