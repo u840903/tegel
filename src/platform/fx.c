@@ -239,6 +239,20 @@ LCDRect fx_draw_trail(int ball, LCDRect area)
 
 // ---- frame ------------------------------------------------------------------
 
+// Capsule banner: the last caught kind, shown for FX_BANNER_FRAMES.
+static int banner_kind;
+static int banner_timer;
+static bool banner_no_flash;   // Reduce Flashing was on when it started
+
+bool fx_banner(int* kind, bool* flash)
+{
+	if (banner_timer <= 0)
+		return false;
+	*kind = banner_kind;
+	*flash = !banner_no_flash && banner_timer > FX_BANNER_FRAMES - FX_BANNER_FLASH;
+	return true;
+}
+
 static const int SHAKE_DX[FX_SHAKE_FRAMES] = { FX_SHAKE_PX, -FX_SHAKE_PX, FX_SHAKE_PX / 2, -FX_SHAKE_PX / 2 };
 static const int SHAKE_DY[FX_SHAKE_FRAMES] = { -FX_SHAKE_PX / 2, FX_SHAKE_PX, -FX_SHAKE_PX, FX_SHAKE_PX / 2 };
 
@@ -254,6 +268,8 @@ void fx_frame(const Game* game, const EventList* events)
 					brick_flash[r][c]--;
 		if (squash_timer > 0)
 			squash_timer--;
+		if (banner_timer > 0)
+			banner_timer--;
 		update_particles(game->settings.stress && game->state == STATE_PLAY);
 	}
 
@@ -278,7 +294,7 @@ void fx_frame(const Game* game, const EventList* events)
 				for (int bit = 0; bit < 9; bit++) {
 					int r = row + bit / 3 - 1;
 					int c = col + bit % 3 - 1;
-					if ((e->cells & (1u << bit)) && r >= 0 && r < BRICK_ROWS && c >= 0 && c < BRICK_COLS)
+					if ((e->data & (1u << bit)) && r >= 0 && r < BRICK_ROWS && c >= 0 && c < BRICK_COLS)
 						brick_flash[r][c] = FX_FLASH_FRAMES;
 				}
 			burst(e->x, e->y, FX_EXPLOSION_PARTICLES);
@@ -295,6 +311,11 @@ void fx_frame(const Game* game, const EventList* events)
 			break;
 		case EVENT_CAPSULE_CAUGHT:
 			squash_timer = FX_SQUASH_FRAMES;
+			if (e->data > POWER_NONE && e->data < POWER_KIND_COUNT) {
+				banner_kind = e->data;
+				banner_timer = FX_BANNER_FRAMES;
+				banner_no_flash = reduce_flashing;
+			}
 			break;
 		case EVENT_GAME_ENDED:
 			break;

@@ -26,6 +26,10 @@ bool fx_brick_flashing(int row, int col);
 // Squash animation frame 0..FX_SQUASH_FRAMES-1, or -1 when the paddle is not squashed.
 int fx_paddle_squash_frame(void);
 
+// The capsule banner to show: its PowerKind and whether it is in its opening
+// flash. False when no banner is up.
+bool fx_banner(int* kind, bool* flash);
+
 // Active particles, for the debug overlay.
 int fx_particle_count(void);
 

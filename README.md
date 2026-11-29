@@ -16,7 +16,7 @@ Turn the crank to move the paddle. Break the bricks. Catch a falling capsule and
 - **Menu → Sensitivity:** how far the paddle moves per turn of the crank.
 - **Capsules:** a white brick drops a capsule. You see what it holds only when it falls:
   - **M (multiball):** every ball splits into three. With nine balls in play, it gives 100 points instead.
-  - **F (Fireball):** the paddle keeps a charge (up to 3, shown as small F marks). The next ball to bounce off the paddle burns until it comes back, and every brick it hits explodes with the bricks around it.
+  - **F (Fireball):** the paddle catches fire and keeps a charge (up to 3; more charges, bigger flames). The next ball to bounce off the paddle burns until it comes back, and every brick it hits explodes with the bricks around it.
   - **T, L:** Thru and Laser. They are coming; for now catching them does nothing.
 - You lose a life only when the last ball is gone. The best score is saved on the Playdate.
 

@@ -528,6 +528,9 @@ static void test_capsule_kinds(void)
 	put_capsule_on_paddle(&g, 1, POWER_MULTIBALL);
 	step(&g, no_input(), &ev);
 	CHECK(count_events(&ev, EVENT_CAPSULE_CAUGHT) == 2);
+	// The catch events carry the kinds, in slot order.
+	CHECK(ev.items[0].type == EVENT_CAPSULE_CAUGHT && ev.items[0].data == POWER_LASER);
+	CHECK(ev.items[1].type == EVENT_CAPSULE_CAUGHT && ev.items[1].data == POWER_MULTIBALL);
 	CHECK(g.ball_count == 3);
 }
 

@@ -61,16 +61,17 @@ typedef enum {
 	EVENT_PADDLE_HIT,
 	EVENT_LIFE_LOST,
 	EVENT_GAME_ENDED,
-	EVENT_CAPSULE_CAUGHT,   // at (paddle x, paddle y)
-	EVENT_EXPLOSION,        // at the centre brick; cells says which broke
+	EVENT_CAPSULE_CAUGHT,   // at (paddle x, paddle y); data is the PowerKind
+	EVENT_EXPLOSION,        // at the centre brick; data says which cells broke
 } EventType;
 
 typedef struct {
 	EventType type;
 	float x, y;
 	// EVENT_EXPLOSION: the cells that broke, bit (dr+1)*3 + (dc+1) for row
-	// offset dr and column offset dc from the centre. 0 for other events.
-	uint16_t cells;
+	// offset dr and column offset dc from the centre.
+	// EVENT_CAPSULE_CAUGHT: the caught PowerKind. 0 for other events.
+	uint16_t data;
 } Event;
 
 typedef struct {
@@ -129,19 +130,19 @@ static inline void events_clear(EventList* list)
 	list->count = 0;
 }
 
-static inline void events_push_cells(EventList* list, EventType type, float x, float y, uint16_t cells)
+static inline void events_push_data(EventList* list, EventType type, float x, float y, uint16_t data)
 {
 	if (list->count >= MAX_EVENTS) {
 		list->dropped++;
 		return;
 	}
-	list->items[list->count] = (Event){ type, x, y, cells };
+	list->items[list->count] = (Event){ type, x, y, data };
 	list->count++;
 }
 
 static inline void events_push(EventList* list, EventType type, float x, float y)
 {
-	events_push_cells(list, type, x, y, 0);
+	events_push_data(list, type, x, y, 0);
 }
 
 #endif

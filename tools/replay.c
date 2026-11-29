@@ -154,8 +154,10 @@ int main(int argc, char** argv)
 		for (int i = 0; i < events.count; i++) {
 			const Event* e = &events.items[i];
 			printf("%6u  %s at (%.1f, %.1f)", frame, event_name(e->type), (double)e->x, (double)e->y);
+			if (e->type == EVENT_CAPSULE_CAUGHT)
+				printf(", %s", power_name((uint8_t)e->data));
 			if (e->type == EVENT_EXPLOSION)
-				printf(", %d bricks", __builtin_popcount(e->cells));
+				printf(", %d bricks", __builtin_popcount(e->data));
 			putchar('\n');
 		}
 		if (events.dropped > 0) {

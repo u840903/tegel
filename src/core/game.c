@@ -151,7 +151,7 @@ static void catch_capsules(Game* game, EventList* events)
 	uint8_t caught[MAX_CAPSULES];
 	int count = capsule_step(game, caught);
 	for (int i = 0; i < count; i++) {
-		events_push(events, EVENT_CAPSULE_CAUGHT, game->paddle.x, PADDLE_Y);
+		events_push_data(events, EVENT_CAPSULE_CAUGHT, game->paddle.x, PADDLE_Y, caught[i]);
 		switch (caught[i]) {
 		case POWER_MULTIBALL:
 			if (!game_spawn_multiball(game) && game->ball_count >= MAX_BALLS)

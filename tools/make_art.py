@@ -160,13 +160,59 @@ def make_ball():
     save(table([round_ball(), fire, thru, both]), "ball-table-7-7.png")
 
 
-def make_power_marks():
-    """Charge marks shown above the paddle, as small letters like the
-    capsules: 0 F (fire), 1 T (Thru)."""
-    f = img_from(["###", "#  ", "## ", "#  ", "#  "], 3, 5)
-    t = img_from(["###", " # ", " # ", " # ", " # "], 3, 5)
-    save(table([f, t]), "power-marks-table-3-5.png")
+def make_paddle_fire():
+    """Flames licking up from the paddle while fire charges wait: 3 heights
+    (1, 2, 3 charges) x 3 animation frames, each 48x12, bottom row on the
+    paddle top. Frame index = (charges - 1) * 3 + animation frame."""
+    import random
+    W, H = 48, 12
+    frames = []
+    for level in (1, 2, 3):
+        top = (4, 8, 12)[level - 1]                    # tallest tongue
+        for anim in range(3):
+            rnd = random.Random(level * 10 + anim)     # fixed seed: same art every run
+            heights = [1] * W                           # a solid ember line on the paddle
+            x = rnd.randint(0, 2)
+            while x < W:
+                h = rnd.randint(top // 2, top)
+                half = rnd.randint(1, 2)
+                for dx in range(-half, half + 1):       # a pointed tongue
+                    xx = x + dx
+                    if 1 <= xx < W - 1:
+                        heights[xx] = max(heights[xx], h - abs(dx) * (h // (half + 1)))
+                x += rnd.randint(3, 5)
+            f = Image.new("RGBA", (W, H), CLEAR)
+            for xx, h in enumerate(heights):
+                for dy in range(h):
+                    f.putpixel((xx, H - 1 - dy), WHITE)
+            for _ in range(level * 2):                  # loose sparks above
+                sx, sy = rnd.randint(2, W - 3), rnd.randint(0, H - top // 2 - 1)
+                if f.getpixel((sx, min(H - 1, sy + 1)))[3] == 0:
+                    f.putpixel((sx, sy), WHITE)
+            frames.append(f)
+    save(table(frames), "paddle-fire-table-48-12.png")
 
+
+def make_banners(glyphs):
+    """Pinball-style banners shown when a capsule is caught, one per kind in
+    PowerKind order (multiball, fire, Thru, laser), each in two looks: frame
+    2k is white text in a black band with white edges, frame 2k+1 inverted
+    (the opening flash). 400x32."""
+    words = ["MULTIBALL", "FIREBALL", "THRU", "LASER"]
+    frames = []
+    for word in words:
+        band = Image.new("RGBA", (400, 32), BLACK)
+        fill(band, 0, 0, 399, 1)
+        fill(band, 0, 30, 399, 31)
+        x = (400 - word_width(word, 3)) // 2
+        draw_word(band, word, x, 4, 3, glyphs)
+        inv = Image.new("RGBA", (400, 32), BLACK)
+        for yy in range(32):
+            for xx in range(400):
+                r = band.getpixel((xx, yy))[0]
+                inv.putpixel((xx, yy), BLACK if r >= 128 else WHITE)
+        frames += [band, inv]
+    save(table(frames), "banner-table-400-32.png")
 
 def rounded_bar(y0, y1):
     """A 48 px wide bar from row y0 to y1 with its four corner pixels cut off."""
@@ -304,10 +350,11 @@ def main():
     glyphs = font_glyphs()
     make_bricks()
     make_ball()
-    make_power_marks()
+    make_paddle_fire()
     make_paddle()
     make_capsule()
     make_particles()
+    make_banners(glyphs)
     make_crank_prompt()
     make_scorebar()
     make_gameover()

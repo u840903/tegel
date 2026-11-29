@@ -21,8 +21,12 @@ static LCDSprite* paddle_sprite;
 // Balls are drawn straight onto the frame after the sprites (see draw_balls).
 // Ball looks, indexed by fire | thru << 1. Without art all four are the plain ball.
 static LCDBitmap* ball_bitmaps[4];
-// Charge marks above the paddle (table frames: 0 fire, 1 Thru). NULL = small squares.
-static LCDBitmap* fire_mark_bitmap;
+// Flames on the paddle while fire charges wait: (charges - 1) * 3 + animation
+// frame. NULL = no flames (the art is missing).
+static LCDBitmapTable* paddle_fire_table;
+static int fire_tick;
+// Capsule banners: frame (kind - 1) * 2, + 1 for the inverted flash. NULL = none.
+static LCDBitmapTable* banner_table;
 // All bricks live in one screen-sized bitmap shown by one opaque sprite.
 // A cell is redrawn only when it changes. (Design §14 fallback: 128 brick
 // sprites made every moving sprite's dirty area check all of them.)
@@ -352,8 +356,8 @@ void render_init(LCDFont* game_font)
 	LCDBitmap* plain_ball = ball_table == NULL ? make_ball_bitmap() : NULL;
 	for (int k = 0; k < 4; k++)
 		ball_bitmaps[k] = ball_table != NULL ? pd->graphics->getTableBitmap(ball_table, k) : plain_ball;
-	LCDBitmapTable* marks = art_load_table("images/power-marks", 2);
-	fire_mark_bitmap = marks != NULL ? pd->graphics->getTableBitmap(marks, 0) : NULL;
+	paddle_fire_table = art_load_table("images/paddle-fire", MAX_CHARGES * 3);
+	banner_table = art_load_table("images/banner", (POWER_KIND_COUNT - 1) * 2);
 
 	brick_table = art_load_table("images/brick", 2);
 	if (brick_table != NULL) {
@@ -448,21 +452,35 @@ static void sync_paddle(const Game* game)
 // next frame. One rect covers a ball and its trail. Sprites cost far more on
 // the device (see the design, §10). The overlay shows only while no message
 // box or full-screen art is up.
-// One mark per waiting charge, in a row above the paddle's left end (the ball
-// rests at its centre in Serve). Each mark is its own dirty rect.
-enum { MARK_W = 3, MARK_H = 5, MARK_STEP = 5, MARK_GAP = 2 };
+// Flames rise from the paddle while fire charges wait; more charges, taller flames.
+enum { FIRE_W = 48, FIRE_H = 12, BANNER_W = 400, BANNER_H = 32, BANNER_Y = 150 };
 
-static void draw_power_marks(const Game* game)
+static void draw_paddle_fire(const Game* game)
 {
-	int x = (int)(game->paddle.x - PADDLE_W / 2.0f) + 2;
-	int y = (int)(PADDLE_Y - PADDLE_H / 2.0f) - MARK_GAP - MARK_H;
-	for (int i = 0; i < game->powers.fire_charges; i++, x += MARK_STEP) {
-		if (fire_mark_bitmap != NULL)
-			pd->graphics->drawBitmap(fire_mark_bitmap, x, y, kBitmapUnflipped);
-		else
-			pd->graphics->fillRect(x, y, MARK_W, MARK_H, kColorWhite);
-		pd->sprite->addDirtyRect((LCDRect){ x, x + MARK_W, y, y + MARK_H });
-	}
+	int charges = game->powers.fire_charges;
+	if (charges <= 0 || paddle_fire_table == NULL)
+		return;
+	if (charges > MAX_CHARGES)
+		charges = MAX_CHARGES;
+	if (game->state == STATE_PLAY || game->state == STATE_SERVE)
+		fire_tick++;
+	int frame = (charges - 1) * 3 + (fire_tick / FX_FIRE_ANIM_TICKS) % 3;
+	int x = (int)(game->paddle.x - FIRE_W / 2.0f);
+	int y = (int)(PADDLE_Y - PADDLE_H / 2.0f) + 1 - FIRE_H;   // the ember line sits on the paddle top
+	pd->graphics->drawBitmap(pd->graphics->getTableBitmap(paddle_fire_table, frame), x, y, kBitmapUnflipped);
+	pd->sprite->addDirtyRect((LCDRect){ x, x + FIRE_W, y, y + FIRE_H });
+}
+
+// The capsule banner, drawn under the moving objects so balls stay visible.
+static void draw_banner(void)
+{
+	int kind;
+	bool flash;
+	if (banner_table == NULL || !fx_banner(&kind, &flash))
+		return;
+	LCDBitmap* image = pd->graphics->getTableBitmap(banner_table, (kind - 1) * 2 + (flash ? 1 : 0));
+	pd->graphics->drawBitmap(image, 0, BANNER_Y, kBitmapUnflipped);
+	pd->sprite->addDirtyRect((LCDRect){ 0, BANNER_W, BANNER_Y, BANNER_Y + BANNER_H });
 }
 
 static void render_overlay(const Game* game)
@@ -470,7 +488,8 @@ static void render_overlay(const Game* game)
 	if (state_has_screen(game->state))
 		return;
 
-	draw_power_marks(game);
+	draw_banner();
+	draw_paddle_fire(game);
 
 	for (int i = 0; i < MAX_CAPSULES; i++) {
 		const Capsule* c = &game->capsules[i];

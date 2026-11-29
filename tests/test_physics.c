@@ -285,7 +285,7 @@ static void test_explode(void)
 	CHECK(count_type(&ev, EVENT_EXPLOSION) == 1);
 	CHECK(count_type(&ev, EVENT_BRICK_BROKEN) == 0);
 	CHECK(ev.items[0].x == brick_center_x(4) && ev.items[0].y == brick_center_y(3));
-	CHECK(ev.items[0].cells == (0x1FF & ~(1u << (1 * 3 + 2))));
+	CHECK(ev.items[0].data == (0x1FF & ~(1u << (1 * 3 + 2))));
 	// The capsule brick in the blast dropped its capsule.
 	CHECK(g.capsules[0].active && g.capsules[0].power == POWER_MULTIBALL);
 	CHECK(g.capsules[0].x == brick_center_x(4) && g.capsules[0].y == brick_center_y(2));
@@ -301,12 +301,12 @@ static void test_explode(void)
 	ev.count = 0;
 	explode(&g, 0, 0, &ev);
 	CHECK(g.bricks_broken == 4);
-	CHECK(ev.items[0].cells == ((1u << 4) | (1u << 5) | (1u << 7) | (1u << 8)));
+	CHECK(ev.items[0].data == ((1u << 4) | (1u << 5) | (1u << 7) | (1u << 8)));
 	full_grid(&g);
 	ev.count = 0;
 	explode(&g, BRICK_ROWS - 1, BRICK_COLS - 1, &ev);
 	CHECK(g.bricks_broken == 4);
-	CHECK(ev.items[0].cells == ((1u << 0) | (1u << 1) | (1u << 3) | (1u << 4)));
+	CHECK(ev.items[0].data == ((1u << 0) | (1u << 1) | (1u << 3) | (1u << 4)));
 }
 
 // A burning ball explodes the brick it hits and still bounces off it.

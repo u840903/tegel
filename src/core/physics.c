@@ -205,7 +205,7 @@ void explode(Game* game, int row, int col, EventList* events)
 			cells |= (uint16_t)(1u << ((dr + 1) * 3 + (dc + 1)));
 		}
 	}
-	events_push_cells(events, EVENT_EXPLOSION, brick_center_x(col), brick_center_y(row), cells);
+	events_push_data(events, EVENT_EXPLOSION, brick_center_x(col), brick_center_y(row), cells);
 }
 
 // Check the grid cells the ball overlaps, in row-major order. Every overlapped
