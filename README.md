@@ -4,18 +4,16 @@
 
 Turn the crank, break the bricks, and catch what falls: balls that split into nine, fireballs that blow 7×7 holes in the wall, balls that smash straight through, and stacking laser cannons. A pinball-style announcer calls every power-up, the music follows the game, and the last brick of every level breaks in slow motion.
 
-![The last brick: slow motion, zoom, explosion, LEVEL CLEAR](docs/images/finale.gif)
+<p align="center">
+  <img src="docs/images/device-title.png" alt="The title screen on a Playdate" width="49%">
+  <img src="docs/images/device-play.png" alt="The Vault, ready to serve" width="49%">
+</p>
 
-| | |
-|:---:|:---:|
-| ![Title screen](docs/images/title.png) | ![Multiball](docs/images/multiball.png) |
-| **The title** | **Multiball:** every ball splits into three, up to nine |
-| ![Fireball](docs/images/fireball.png) | ![Laser](docs/images/laser.png) |
-| **Fireball:** stack it for bigger explosions | **Laser:** up to six cannons |
-| ![The finale](docs/images/finale.png) | ![Level clear](docs/images/level-clear.png) |
-| **The last brick**, in slow motion | **LEVEL CLEAR** and the time bonus |
-| ![You win](docs/images/you-win.png) | |
-| **YOU WIN** | |
+## The last brick
+
+When a ball is about to break the last brick, the game drops into slow motion, the camera zooms in, and the brick goes off with a shockwave:
+
+![The last brick: slow motion, zoom, explosion, LEVEL CLEAR](docs/images/finale.gif)
 
 ## Features
 
