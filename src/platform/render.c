@@ -4,6 +4,7 @@
 
 #include "core/game.h"
 #include "core/physics.h"
+#include "levels/level_list.h"
 #include "platform/art.h"
 #include "platform/fx.h"
 #include "platform/pd.h"
@@ -81,6 +82,7 @@ static int shown_score = -1;
 static int shown_lives = -1;
 static int shown_high = -1;
 static int shown_seconds = -1;     // level clock, whole seconds left
+static int shown_level = -1;       // level index (LEVEL 1/3 in the score bar)
 static int shown_time_bonus = 0;
 static GameState shown_state = STATE_TITLE;
 static bool shown_new_high = false;
@@ -198,8 +200,21 @@ static LCDBitmap* make_capsule_bitmap(void)
 // ---- score bar --------------------------------------------------------------
 
 enum { LIFE_SIZE = 5, LIFE_STEP = 8, MAX_LIFE_SQUARES = 10 };
-// The level clock sits right of the lives (room for 10 squares).
-enum { CLOCK_X = (int)SCREEN_W / 2 + 52 };
+// The level clock sits right of the lives (room for 10 squares). LEVEL n/m
+// sits between the score (room for 8 digits) and the lives.
+enum { CLOCK_X = (int)SCREEN_W / 2 + 52, LEVEL_X = 100, SLASH_W = 7 };
+
+// "LEVEL n/m". The font has no '/', so the slash is a drawn line.
+static void draw_level_count(int level, int count, int x, int y, int font_h)
+{
+	char buf[13];
+	char text[24] = "LEVEL ";
+	text_append(text, (int)sizeof(text), text_int(level, buf));
+	draw_text(text, x, y);
+	x += text_width(text) + 1;
+	pd->graphics->drawLine(x, y + font_h - 2, x + SLASH_W - 3, y, 1, kColorWhite);
+	draw_text(text_int(count, buf), x + SLASH_W, y);
+}
 
 // The clock as M:SS. The game font has no ':', so the colon is two small squares.
 enum { COLON_W = 6, COLON_DOT = 2 };
@@ -232,6 +247,8 @@ static void draw_scorebar(LCDSprite* sprite, PDRect bounds, PDRect drawrect)
 	int font_h = pd->graphics->getFontHeight(font);
 	int ty = y + ((int)SCOREBAR_H - 1 - font_h) / 2;
 	draw_text(text_int(shown_score, buf), x + 8, ty);
+	if (shown_level >= 0)
+		draw_level_count(shown_level + 1, LEVEL_COUNT, x + LEVEL_X, ty, font_h);
 
 	int lives = shown_lives;
 	if (lives < 0) lives = 0;
@@ -949,7 +966,8 @@ void render_sync(const Game* game)
 	// During LEVEL CLEAR and YOU WIN the score bar rolls up with the tally.
 	int score = score_shown(game);
 	if (score != shown_score || game->lives != shown_lives || game->high_score != shown_high ||
-	    seconds != shown_seconds || game->time_bonus != shown_time_bonus) {
+	    seconds != shown_seconds || game->time_bonus != shown_time_bonus || game->level != shown_level) {
+		shown_level = game->level;
 		shown_score = score;
 		shown_lives = game->lives;
 		shown_high = game->high_score;
