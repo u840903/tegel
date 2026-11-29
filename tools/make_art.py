@@ -200,15 +200,17 @@ BANNER_FRAMES = BANNER_SWEEP + BANNER_AFTERGLOW   # must match BANNER_ANIM_FRAME
 
 def make_banners(glyphs):
     """Pinball-style banners shown when a capsule is caught, one per kind in
-    PowerKind order (multiball, fire, Thru, laser). A white glow sweeps the
-    screen from edge to edge, faded with a 4x4 Bayer dither; letters under it
+    PowerKind order (multiball, fire, Thru, laser). A white glow with slanted
+    edges (like "/") sweeps the screen from edge to edge, faded with a 4x4 Bayer dither; letters under it
     are black. Once it has passed, the letters glow white and fade out with
     the same dither. Unlit pixels are transparent. BANNER_FRAMES frames per
     kind, 400x32 each."""
     bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
     words = ["MULTIBALL", "FIREBALL", "THRU", "LASER"]
     radius = 64.0                                       # glow half-width, px
-    span = 400 + 2 * radius
+    slant = 0.75                                        # px of x per px of y: edges lean like "/"
+    reach = radius + 16 * slant                         # how far past an edge the glow starts and ends
+    span = 400 + 2 * reach
     frames = []
     for word in words:
         text = Image.new("RGBA", (400, 32), CLEAR)
@@ -216,18 +218,19 @@ def make_banners(glyphs):
         draw_word(text, word, x0, 4, 3, glyphs)
         for k in range(BANNER_FRAMES):
             # The glow enters at the left screen edge and leaves at the right.
-            c = -radius + span * k / (BANNER_SWEEP - 1)
+            c = -reach + span * k / (BANNER_SWEEP - 1)
             f = Image.new("RGBA", (400, 32), CLEAR)
             for y in range(32):
                 for x in range(400):
                     threshold = (bayer[y % 4][x % 4] + 0.5) / 16.0
                     is_text = text.getpixel((x, y))[3] > 0
-                    light = 1.0 - abs(x - c) / radius
+                    u = x + slant * (y - 16)            # position along the slanted sweep
+                    light = 1.0 - abs(u - c) / radius
                     if light > threshold:
                         f.putpixel((x, y), BLACK if is_text else WHITE)
-                    elif is_text and x < c:
-                        # Afterglow: frames since the glow's centre passed x.
-                        passed = k - (x + radius) * (BANNER_SWEEP - 1) / span
+                    elif is_text and u < c:
+                        # Afterglow: frames since the glow's centre passed u.
+                        passed = k - (u + reach) * (BANNER_SWEEP - 1) / span
                         if 1.0 - passed / BANNER_AFTERGLOW > threshold:
                             f.putpixel((x, y), WHITE)
             frames.append(f)
