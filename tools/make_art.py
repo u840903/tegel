@@ -199,8 +199,8 @@ BANNER_FRAMES = 16   # must match BANNER_ANIM_FRAMES in src/platform/render.c
 def make_banners(glyphs):
     """Pinball-style banners shown when a capsule is caught, one per kind in
     PowerKind order (multiball, fire, Thru, laser). Black letters on a white
-    glow that sweeps left to right, faded with a 4x4 Bayer dither: in the first
-    frame only the first letter shows, in the last only the last. Unlit pixels
+    glow that sweeps the screen from edge to edge, faded with a 4x4 Bayer
+    dither, so the letters show only as it passes over them. Unlit pixels
     are transparent. BANNER_FRAMES frames per kind, 400x32 each."""
     bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
     words = ["MULTIBALL", "FIREBALL", "THRU", "LASER"]
@@ -212,7 +212,8 @@ def make_banners(glyphs):
         x1 = x0 + word_width(word, 3)
         draw_word(text, word, x0, 4, 3, glyphs)
         for k in range(BANNER_FRAMES):
-            c = x0 + 12 + (x1 - x0 - 24) * k / (BANNER_FRAMES - 1)   # glow centre
+            # The glow enters at the left screen edge and leaves at the right.
+            c = -radius + (400 + 2 * radius) * k / (BANNER_FRAMES - 1)
             f = Image.new("RGBA", (400, 32), CLEAR)
             for y in range(32):
                 for x in range(400):
