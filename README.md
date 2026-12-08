@@ -1,4 +1,6 @@
-# TEGEL
+**tegel** [ˈteːɡɛl] *noun* (Swedish): brick; roof tile.
+
+<hr />
 
 **A crank-controlled brick-breaker for [Playdate](https://play.date), written in C.**
 
