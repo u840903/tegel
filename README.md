@@ -2,23 +2,37 @@
 
 <hr />
 
-**A crank-controlled brick-breaker for [Playdate](https://play.date), written in C.**
-
-Turn the crank, break the bricks, and catch what falls: balls that split into nine, fireballs that blow 7×7 holes in the wall, balls that smash straight through, and stacking laser cannons. A pinball-style announcer calls every power-up, the music follows the game, and the last brick of every level breaks in slow motion.
+Crank-controlled brick-breaker for Playdate, written in C
 
 <p align="center">
   <img src="docs/images/device-title.png" alt="The title screen on a Playdate" width="49%">
   <img src="docs/images/device-play.png" alt="The Vault, ready to serve" width="49%">
 </p>
 
-## Features
+Turn the crank, break the bricks, and catch what falls: balls that split into nine, fireballs that blow 7×7 holes in the wall, balls that smash straight through, and stacking laser cannons. A pinball-style announcer calls every power-up, the music follows the game, and the last brick of every level breaks in slow motion.
 
-- **The crank is the paddle.** The faster you turn, the further it goes.
-- **Four power-ups,** each announced by a voice made entirely in code (no recordings): MULTIBALL, FIREBALL, UNSTOPPABLE and LASER.
-- **The last-brick finale:** when a ball is about to hit the last brick, the game drops to quarter speed, the music slows with it, the camera zooms in, and the brick goes off with a shockwave.
-- **Music that follows the game:** each level has its own song, calm while the ball waits on the paddle, fuller with a fast ball or a crowd of balls, sparse for the last bricks.
-- **Three levels** and a countdown clock: every second left becomes bonus points.
-- **50 fps, always.** The worst case we could build (nine burning balls, six laser cannons, every capsule falling) runs a minute on the device without dropping a frame.
+- **A voice made in code.** The announcer is a speech synthesizer written for the game, with no recordings ([src/speech](src/speech)).
+- **No dropped frames under stress.** The worst case we could build (nine burning balls, six laser cannons, every capsule falling) ran 3,000 frames on the device with 0 frames over 25 ms ([bench log](bench/2026-11-29-2009.txt)).
+
+## Install
+
+There is no release build yet, so you build it yourself. You need:
+
+- macOS (the Makefile and scripts are written for it)
+- the [Playdate SDK](https://play.date/dev/) 3.1 or later, with `PLAYDATE_SDK_PATH` set to where it is installed
+- the Arm GNU Toolchain (`arm-none-eabi-gcc`), for example with `brew install --cask gcc-arm-embedded`
+- `clang` and `make`, which come with the Xcode command line tools
+
+Then, in this folder:
+
+```
+make
+```
+
+This runs the tests, then builds `Tegel.pdx`.
+
+- **Simulator:** `make sim` builds the game and opens it in the Playdate Simulator.
+- **Playdate:** connect it with a USB cable, unlock it, and type `make install`. It builds the game, copies it to the Playdate and starts it. (Or choose **Device → Upload Game to Device** in the Simulator.)
 
 ## How to play
 
@@ -48,69 +62,47 @@ Losing a life clears every power-up.
 - **Lives bonus:** each life left when you win scores 500.
 - The best score is saved on the Playdate and shown on the title and GAME OVER screens.
 
-## Build
+## Features
 
-You need:
+- The crank is the paddle: the faster you turn, the further it goes.
+- Four power-ups, each announced by name: MULTIBALL, FIREBALL, UNSTOPPABLE and LASER.
+- The last-brick finale: when a ball is about to hit the last brick, the game drops to quarter speed, the music slows with it, the camera zooms in, and the brick goes off with a shockwave.
+- Music that follows the game: each level has its own song, calm while the ball waits on the paddle, fuller with a fast ball or a crowd of balls, sparse for the last bricks.
+- Three levels and a countdown clock: every second left becomes bonus points.
 
-- macOS (the Makefile and scripts are written for it)
-- the [Playdate SDK](https://play.date/dev/) 3.1 or later, with `PLAYDATE_SDK_PATH` set to where it is installed
-- the Arm GNU Toolchain (`arm-none-eabi-gcc`), for example with `brew install --cask gcc-arm-embedded`
-- `clang` and `make`, which come with the Xcode command line tools
+## Development
 
-Then, in this folder:
+There is no CI. The Makefile has the checks:
 
 ```
-make
+make test        # Mac unit tests (make also runs them before every build)
+make DEBUG=1     # debug version, in a separate build folder
+make bench       # frame times on a USB-connected Playdate, written to bench/
 ```
 
-This runs the tests, then builds `Tegel.pdx`.
-
-- **Simulator:** `make sim` builds the game and opens it in the Playdate Simulator.
-- **Playdate:** connect it with a USB cable, unlock it, and type `make install`. It builds the game, copies it to the Playdate and starts it. (Or choose **Device → Upload Game to Device** in the Simulator.)
-
-## Debug version and tools
-
-`make DEBUG=1` (or `make DEBUG=1 install`) builds a version with debug tools. It shows the frame rate in the top right corner, and the Playdate menu gets a **Debug** item:
+The debug version shows the frame rate in the top right corner, and the Playdate menu gets a **Debug** item:
 
 - **Normal:** no overlay.
-- **Overlay:** a box in the lower left with fps, play time, dropped frames, the longest frame, frame and work time, ball count, crank change and recording length. Choosing any option other than Normal resets the counters.
-- **Stress:** the performance test, the worst case. Choose it, then press A on the title screen and A again to launch. Nine balls bounce forever at top speed, every ball burns at full fire and is Unstoppable, six laser cannons fire constantly, all 16 capsule slots keep falling, and the bricks come back. Choose Normal to leave.
+- **Overlay:** fps, play time, dropped frames, longest frame, frame and work time, ball count, crank change and recording length. Choosing any option other than Normal resets the counters.
+- **Stress:** the performance test: nine burning, unstoppable balls at top speed, six laser cannons, all 16 capsules falling. Press A twice on the title screen to launch; choose Normal to leave.
 - **Fast start:** each new game starts at top speed.
-- **Voice:** the voice test screen. Up and down pick a row, left and right change it. **A** plays the chosen word; with Word set to `?` it plays a random word without saying which, and **B** then shows which it was. Otherwise **B** plays the last word again. Choose another Debug option to leave.
+- **Voice:** the voice test screen: up and down pick a row, left and right change it, A plays the word, B plays it again or reveals a random one.
 
-The builds live in separate folders, so you can switch between them freely. More tools:
+More tools:
 
 | Command | What it does |
 |---|---|
-| `make bench` | Measures frame times on a USB-connected Playdate: installs a version that runs Stress by itself for a minute, copies the timings back to `bench/` and prints them, then reinstalls the normal debug build. |
 | `make levelbot` | Plays every level with bots on the Mac and prints how long levels take, how many balls are lost, where the last bricks sit and how far whole games get. |
 | `make PROMO=1` | Builds the promo version: it plays a staged Level 3 run by itself, made for recording video. Also `make sim PROMO=1` and `make install PROMO=1`. |
 | `make promo-sim` | Ranks promo takes on the Mac; `make promo-sim TAKE=n` prints one take's timeline. |
 | `make speech-wav` | Writes every word with the default voice to `build/speech/` as WAV files, for listening on the Mac. |
-
-### Recording a game for debugging
-
-The debug version records every game from the moment A is pressed on the title screen. The game logic is deterministic, so a recording replays exactly on the Mac.
-
-1. Play until the problem happens.
-2. Lose all lives, or press the Menu button. Either one saves the recording as `rec.dat`. The next game replaces it.
-3. Copy it to the Mac:
-   - **Simulator:** it is in `$PLAYDATE_SDK_PATH/Disk/Data/com.u840903.tegel/`.
-   - **Playdate:** leave it connected and type `make fetch-rec NAME=my-bug`. This saves it as `recordings/my-bug.dat`.
-4. Replay it with `make replay REC=recordings/my-bug.dat`. Add `FRAME=1234` to stop at a given frame. The replay prints what happened and checks the game state against checksums stored in the recording.
-
-## Project layout
-
-- `src/core/`: the game rules. Pure C with no Playdate calls, tested on the Mac (`make test`).
-- `src/platform/`: everything that talks to the Playdate: drawing (including a small blitter for speed), input, effects, sound, music, saving, debug tools.
-- `src/speech/`: the voice synthesizer and the words. Plain C, tested on the Mac.
-- `src/levels/`: level layouts as text grids.
-- `src/promo/`: the self-playing promo mode.
-- `Source/`: art, font, music and game metadata packed into `Tegel.pdx`.
-- `tools/`: install, replay, bench, art and bot scripts. `tools/make_art.py` regenerates the game art (needs Python with Pillow).
-- `docs/designs/`: the designs: `tegel.md` (the game), `powerups.md`, `speech.md`, `music.md`, `finale.md`.
+| `make fetch-rec NAME=x`, `make replay REC=recordings/x.dat` | Copy a recorded game from the Playdate, and replay it on the Mac. The debug version records every game; the steps for reporting a bug are in [the design](docs/designs/tegel.md). |
 
 ## Credits
 
 - Font: X-Men from [playdate-arcade-fonts](https://github.com/idleberg/playdate-arcade-fonts) by idleberg, public domain (CC0).
 - Music: songs from the "18 High Quality 8-bit Musics" pack, CC0, arranged for the Playdate synth.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
